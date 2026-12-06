@@ -1,0 +1,4 @@
+{
+  "_comment": "Optional: replace a species' procedural model with a .glb/.gltf in this folder. Only use models you made or have a license for. Entry formats: \"emberkit\": \"emberkit.glb\"  OR  \"emberkit\": { \"file\": \"emberkit.glb\", \"rotationY\": 3.14159, \"height\": 1.2, \"offset\": [0, 0, 0], \"clips\": { \"idle\": \"Idle\", \"attack\": \"Bite\", \"special\": \"Cast\", \"hit\": \"Hurt\", \"faint\": \"Death\", \"enter\": \"Spawn\" }, \"rootMotion\": false }. Unnamed clips are matched by name. Keys starting with _ are ignored. See README > Custom 3D models.",
+  "models": {}
+}
