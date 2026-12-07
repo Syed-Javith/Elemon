@@ -2,7 +2,7 @@
 // except on bridges) and the region bounds. A uniform grid keeps lookups local.
 import { scatterCached } from './scatter';
 import { groundFor } from './terrain';
-import { MEADOW, TRAINING_HALL } from './meadow';
+import { interiorOf, layoutFor, npcsIn } from './areas';
 import type { AreaId, RegionLayout } from './types';
 
 export interface Circle { x: number; z: number; r: number }
@@ -109,7 +109,7 @@ function boxPen(b: Box, x: number, z: number, r: number): [number, number] | nul
   return [px * c + pz * s, -px * s + pz * c];
 }
 
-function meadowWorld(L: RegionLayout): CollisionWorld {
+function outdoorWorld(L: RegionLayout): CollisionWorld {
   const sc = scatterCached(L);
   const G = groundFor(L);
   const circles: Circle[] = [
@@ -132,30 +132,43 @@ function meadowWorld(L: RegionLayout): CollisionWorld {
       default: break;
     }
   }
-  // the arena gate leads out of the region: block the road south of it
-  boxes.push({ x: 0, z: 49, hx: 6, hz: 0.5, rot: 0 });
+  for (const b of L.blockers ?? []) boxes.push({ x: b.pos[0], z: b.pos[1], hx: b.half[0], hz: b.half[1], rot: b.rot });
   return new CollisionWorld(circles, boxes, { hx: L.size, hz: L.size }, (x, z) => G.water(x, z) && !G.onBridge(x, z));
 }
 
-function trainingWorld(): CollisionWorld {
-  const circles: Circle[] = [
-    { x: 8, z: -6.5, r: 0.6 }, { x: 10.5, z: -6.5, r: 0.6 }, { x: 5.5, z: -6.5, r: 0.6 }, // dummies
-    { x: 12.4, z: 3.5, r: 0.8 }, // terminal
-    { x: -12.5, z: 8.5, r: 0.7 }, { x: 12.5, z: 8.5, r: 0.7 }, // plants
-  ];
-  for (const n of MEADOW.npcs) if (n.area === 'training') circles.push({ x: n.pos[0], z: n.pos[1], r: 0.45 });
-  const boxes: Box[] = [
-    { x: 0, z: -8.2, hx: 4, hz: 0.5, rot: 0 }, // counter
-    { x: -10, z: 9.2, hx: 2, hz: 0.6, rot: 0 }, // bench
-  ];
-  return new CollisionWorld(circles, boxes, { hx: TRAINING_HALL.halfX - 0.4, hz: TRAINING_HALL.halfZ - 0.4 });
+/** Fixed furniture of each interior (its NPCs are added automatically). */
+const INTERIOR_SOLIDS: Record<string, { circles: Circle[]; boxes: Box[] }> = {
+  training: {
+    circles: [
+      { x: 8, z: -6.5, r: 0.6 }, { x: 10.5, z: -6.5, r: 0.6 }, { x: 5.5, z: -6.5, r: 0.6 }, // dummies
+      { x: 12.4, z: 3.5, r: 0.8 }, // terminal
+      { x: -12.5, z: 8.5, r: 0.7 }, { x: 12.5, z: 8.5, r: 0.7 }, // plants
+    ],
+    boxes: [
+      { x: 0, z: -8.2, hx: 4, hz: 0.5, rot: 0 }, // counter
+      { x: -10, z: 9.2, hx: 2, hz: 0.6, rot: 0 }, // bench
+    ],
+  },
+};
+
+export function registerInteriorSolids(id: string, solids: { circles: Circle[]; boxes: Box[] }) {
+  INTERIOR_SOLIDS[id] = solids;
+  worlds.delete(id);
+}
+
+function interiorWorld(area: AreaId): CollisionWorld {
+  const def = interiorOf(area)!;
+  const s = INTERIOR_SOLIDS[area] ?? { circles: [], boxes: [] };
+  const circles = [...s.circles];
+  for (const n of npcsIn(area)) circles.push({ x: n.pos[0], z: n.pos[1], r: 0.45 });
+  return new CollisionWorld(circles, [...s.boxes], { hx: def.half[0] - 0.4, hz: def.half[1] - 0.4 });
 }
 
 const worlds = new Map<AreaId, CollisionWorld>();
 export function collisionFor(area: AreaId): CollisionWorld {
   let w = worlds.get(area);
   if (!w) {
-    w = area === 'meadow' ? meadowWorld(MEADOW) : trainingWorld();
+    w = interiorOf(area) ? interiorWorld(area) : outdoorWorld(layoutFor(area));
     worlds.set(area, w);
   }
   return w;

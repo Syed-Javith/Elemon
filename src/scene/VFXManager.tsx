@@ -15,12 +15,16 @@ import {
   DragonSwirl,
   EnergyBall,
   Fireball,
+  IceShards,
   Impact,
   LeafStorm,
+  PsyRings,
   Lightning,
   RockFall,
+  ShadowClaw,
   ShadowOrb,
   Sludge,
+  VoidOrb,
   WaterBeam,
   WindRings,
   type EffectProps,
@@ -78,6 +82,14 @@ function Effect({ req }: { req: VfxRequest }) {
       return <Aura {...props} mode="cloud" />;
     case 'heal':
       return <Aura {...props} mode="heal" />;
+    case 'iceShards':
+      return <IceShards {...props} />;
+    case 'voidOrb':
+      return <VoidOrb {...props} />;
+    case 'shadowClaw':
+      return <ShadowClaw {...props} />;
+    case 'psyRings':
+      return <PsyRings {...props} />;
   }
 }
 

@@ -9,16 +9,29 @@ import { useExplore, type Toast } from '../store/exploreStore';
 import { useGame } from '../store/gameStore';
 import { useParty } from '../store/partyStore';
 import { useWorld } from '../store/worldStore';
+import { areaName, backdropFor, findLocation, findNpc, INTERIORS, interiorOf, layoutFor, regionLayout } from './areas';
 import { scriptFor, TEXTS } from './dialogue';
 import { EncounterDirector, type WildSpawn } from './encounters';
-import { MEADOW, TRAINING_HALL } from './meadow';
+import { canTravel, regionPlayable, requirementChecks, type ProgressView } from './progress';
 import { getRegion } from './regions';
 import { CHALLENGES, challengePassed, DIFFICULTY, DUMMIES, ruleText, trainingTeam, type BattleStats, type Difficulty } from './training';
-import type { NpcDef, RegionId, V2 } from './types';
+import type { AreaId, NpcDef, RegionId, V2 } from './types';
 
-/** Live wild creatures for the meadow (outlives the scene so spawns persist across battles). */
-export const director = new EncounterDirector(MEADOW.habitats);
+/** Live wild creatures per outdoor area (outlive the scene so spawns persist across battles). */
+const directors = new Map<AreaId, EncounterDirector>();
+export function directorFor(area: AreaId): EncounterDirector {
+  let d = directors.get(area);
+  if (!d) directors.set(area, (d = new EncounterDirector(layoutFor(area).habitats)));
+  return d;
+}
+/** The Verdant Meadow director (kept for older callers and tests). */
+export const director = directorFor('meadow');
 export const worldClock = { t: 0 };
+
+export function progressView(): ProgressView {
+  const w = useWorld.getState();
+  return { level: useParty.getState().mon?.level ?? 0, defeatedTrainers: w.defeatedTrainers, quests: w.quests };
+}
 
 // Toasts raised while a battle is on screen are shown once you're back in the world.
 const deferred: Omit<Toast, 'id'>[] = [];
@@ -41,7 +54,7 @@ export function questEvent(event: string) {
 
 export function discoverLocation(id: string) {
   if (!useWorld.getState().discover(id)) return;
-  const loc = MEADOW.locations.find((l) => l.id === id);
+  const loc = findLocation(id)?.loc;
   if (loc) notify({ kind: 'discover', title: loc.hidden ? `Hidden spot found: ${loc.name}` : `Discovered: ${loc.name}`, text: loc.blurb });
   sound.sfx.learn();
   questEvent(`discover:${id}`);
@@ -65,37 +78,87 @@ function fade(fn: () => void, label?: string) {
   }, 450);
 }
 
-export function changeArea(area: 'meadow' | 'training') {
+export function enterInterior(id: AreaId) {
+  const i = interiorOf(id);
+  if (!i) return;
   fade(() => {
-    if (area === 'training') {
-      useWorld.getState().setArea('training', [...TRAINING_HALL.entry] as V2, Math.PI);
-      sound.sfx.select();
-      discoverLocation('training-center');
-      questEvent('enter:training');
-    } else {
-      useWorld.getState().setArea('meadow', [...TRAINING_HALL.exitTo] as V2, -Math.PI / 2);
-    }
-  }, area === 'training' ? 'Training Center' : 'Verdant Meadow');
+    useWorld.getState().setArea(id, [...i.entry] as V2, i.entryFacing);
+    sound.sfx.select();
+    if (i.location) discoverLocation(i.location);
+    questEvent(`enter:${id}`);
+  }, i.name);
+}
+
+export function exitInterior(id: AreaId) {
+  const i = interiorOf(id);
+  if (!i) return;
+  fade(() => useWorld.getState().setArea(i.parent, [...i.exitTo] as V2, i.exitFacing), areaName(i.parent));
+}
+
+/** Go into an interior, or back out of the current one. */
+export function changeArea(area: AreaId) {
+  if (interiorOf(area)) enterInterior(area);
+  else {
+    const cur = useWorld.getState().area;
+    if (interiorOf(cur)) exitInterior(cur);
+  }
+}
+
+/** Travel to another region's outdoor area, arriving by the road from the current region. */
+export function travelToRegion(region: RegionId) {
+  const L = regionLayout(region);
+  if (!L || !canTravel(region, progressView())) return false;
+  const from = useWorld.getState().region;
+  const arrive = L.arrivals[from] ?? L.arrivals.default ?? { pos: L.spawn, facing: L.spawnFacing };
+  useExplore.getState().openPanel(null);
+  fade(() => {
+    useWorld.getState().setArea(L.area, [...arrive.pos] as V2, arrive.facing);
+    questEvent(`visit:${region}`);
+  }, L.name);
+  return true;
 }
 
 export function fastTravel(locationId: string) {
-  const loc = MEADOW.locations.find((l) => l.id === locationId);
-  if (!loc) return;
+  const found = findLocation(locationId);
+  if (!found) return;
+  const { layout: L, loc } = found;
+  if (L.region !== useWorld.getState().region && !canTravel(L.region, progressView())) return;
   useExplore.getState().openPanel(null);
-  if (locationId === 'training-center') {
-    changeArea('training');
+  const interior = INTERIORS.find((i) => i.region === L.region && i.location === locationId);
+  if (interior) {
+    enterInterior(interior.id);
     return;
   }
   fade(() => {
     // land just south of the spot, on walkable ground
-    useWorld.getState().setArea('meadow', [loc.pos[0], loc.pos[1] + Math.min(4, loc.radius * 0.5)], Math.PI);
+    useWorld.getState().setArea(L.area, [loc.pos[0], loc.pos[1] + Math.min(4, loc.radius * 0.5)], Math.PI);
   }, loc.name);
 }
 
-function heal() {
+/** The region gate at the edge of an area: travel if open, otherwise say what's missing. */
+function regionGate(region: RegionId) {
+  const ex = useExplore.getState();
+  const r = getRegion(region);
+  const p = progressView();
+  const checks = requirementChecks(r, p);
+  const missing = checks.filter((c) => !c.ok);
+  if (missing.length) {
+    ex.say({
+      speaker: r.name,
+      lines: [`The road to ${r.name} is closed for now.`, `Still needed: ${missing.map((c) => c.text).join(' · ')}.`],
+      choices: [{ label: 'Open the world map', action: 'open:map' }, { label: 'OK', action: 'none' }],
+    });
+  } else if (!regionPlayable(region)) {
+    ex.say({ speaker: r.name, lines: [`You meet every requirement for ${r.name}!`, 'Crews are still clearing the road. It opens in a coming update.'], choices: [{ label: 'OK', action: 'none' }] });
+  } else {
+    ex.say({ speaker: r.name, lines: [`${r.icon} ${r.name} — ${r.tagline}.`, 'Travel there now?'], choices: [{ label: `Travel to ${r.name}`, action: `travel:${region}` }, { label: 'Not yet', action: 'none' }] });
+  }
+}
+
+function heal(speaker = 'Coach Marla') {
   useParty.getState().heal();
   sound.sfx.heal();
-  useExplore.getState().say({ speaker: 'Coach Marla', lines: ['All done! Your partner is fully healed, and your Super Tonics are topped up to 3.'] });
+  useExplore.getState().say({ speaker, lines: ['All done! Your partner is fully healed, and your Super Tonics are topped up to 3.'] });
 }
 
 export function runAction(action: string) {
@@ -111,21 +174,21 @@ export function runAction(action: string) {
       ex.say(TEXTS[arg] ?? { speaker: '', lines: ['...'] });
       break;
     case 'heal':
-      heal();
+      heal(arg || undefined);
+      break;
+    case 'travel':
+      travelToRegion(arg as RegionId);
       break;
     case 'open':
       ex.openPanel(arg as 'map' | 'quests' | 'sim' | 'dummy' | 'challenges');
       sound.sfx.select();
       break;
     case 'enter':
-      changeArea('training');
+      enterInterior(arg || 'training');
       break;
     case 'exit':
-      if (arg === 'training') changeArea('meadow');
-      else {
-        const r = getRegion(arg as RegionId);
-        ex.say({ speaker: 'Highland Pass', lines: [`The road to ${r.name} is blocked by a rockslide.`, `Unlock requirement: ${r.unlock?.text ?? '—'}. This region opens in a future update.`], choices: [{ label: 'Open the world map', action: 'open:map' }, { label: 'OK', action: 'none' }] });
-      }
+      if (interiorOf(arg)) exitInterior(arg);
+      else regionGate(arg as RegionId);
       break;
     case 'gauntlet':
       fade(() => {
@@ -159,15 +222,25 @@ function begin(def: EncounterDef, label: string) {
   }, 900);
 }
 
-/** After a lost outdoor battle you wake up outside the Training Center. */
+/** After a lost outdoor battle you wake up at the region's healer (outside the Training Center in the meadow). */
 function respawnAfterLoss() {
-  useWorld.getState().setArea('meadow', [...TRAINING_HALL.exitTo] as V2, -Math.PI / 2);
-  notify({ kind: 'info', title: 'Back at the Training Center', text: 'Your partner has been healed.' });
+  const L = layoutFor(useWorld.getState().area);
+  const healer = INTERIORS.find((i) => i.region === L.region && i.parent === L.area);
+  if (healer) {
+    useWorld.getState().setArea(L.area, [...healer.exitTo] as V2, healer.exitFacing);
+    notify({ kind: 'info', title: `Back at the ${healer.name}`, text: 'Your partner has been healed.' });
+  } else {
+    const a = L.arrivals.default ?? { pos: L.spawn, facing: L.spawnFacing };
+    useWorld.getState().setArea(L.area, [...a.pos] as V2, a.facing);
+    notify({ kind: 'info', title: `Back in ${L.name}`, text: 'Your partner has been healed.' });
+  }
 }
 
 export function startWildBattle(s: WildSpawn) {
-  const h = MEADOW.habitats.find((x) => x.id === s.habitat)!;
-  director.consume(s.uid, worldClock.t);
+  const area = useWorld.getState().area;
+  const L = layoutFor(area);
+  const h = L.habitats.find((x) => x.id === s.habitat)!;
+  directorFor(L.area).consume(s.uid, worldClock.t);
   useWorld.getState().recordEncounter(s.species);
   questEvent('encounter');
   questEvent(`seen:${s.species}`);
@@ -178,7 +251,7 @@ export function startWildBattle(s: WildSpawn) {
   };
   begin(
     {
-      stage, source: 'world', backdrop: h.kind === 'cave' ? 'training' : 'meadow',
+      stage, source: 'world', backdrop: h.kind === 'cave' ? 'training' : backdropFor(L.area),
       onFinish: (r) => {
         if (r.outcome === 'won') questEvent('win:wild');
         if (r.outcome === 'lost') respawnAfterLoss();
@@ -189,13 +262,13 @@ export function startWildBattle(s: WildSpawn) {
 }
 
 export function startTrainerBattle(npcId: string) {
-  const npc = MEADOW.npcs.find((n) => n.id === npcId);
+  const npc = findNpc(npcId);
   if (!npc?.team || useWorld.getState().defeatedTrainers.includes(npcId)) return;
   const t = npc.team;
   const stage: GauntletStage = { id: 0, kind: 'trainer', title: npc.name, trainer: npc.name, intro: t.intro, outro: t.outro, party: t.party, reward: t.reward };
   begin(
     {
-      stage, source: 'world', backdrop: 'meadow',
+      stage, source: 'world', backdrop: backdropFor(npc.area),
       onFinish: (r) => {
         if (r.outcome === 'won') {
           useWorld.getState().defeatTrainer(npcId);

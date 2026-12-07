@@ -1,29 +1,29 @@
-// The exploration scene. Only the current area is mounted: the outdoor meadow or the Training Center
-// interior, so leaving one disposes its resources.
-import { useEffect, useRef } from 'react';
+// The exploration scene. Only the current area is mounted: a region's outdoor layout or an interior, so
+// leaving one disposes its resources. Outdoor areas take sky, light, colours and audio from their biome.
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Sky } from '@react-three/drei';
 import * as THREE from 'three';
 import { ambience, music } from '../../audio/soundEngine';
 import { useWorld } from '../../store/worldStore';
-import { MEADOW } from '../meadow';
+import { interiorOf, layoutFor, outdoorLayout } from '../areas';
 import { groundFor } from '../terrain';
-import type { AreaId } from '../types';
+import type { AreaId, RegionLayout } from '../types';
 import { Npcs, WildCreatures } from './Actors';
 import { MeadowTerrain, MeadowWater, Pollen, ShaderClock, Vegetation } from './MeadowNature';
 import { Atmos } from './FieldBackdrop';
 import { Player } from './Player';
+import { RegionCtx } from './regionContext';
 import { player } from './runtime';
 import { TrainingHall } from './TrainingHall';
 import { Village } from './Village';
 
-const G = groundFor(MEADOW);
-const SUN_DIR = new THREE.Vector3(0.55, 0.75, 0.35).normalize();
-
-function Sun() {
+function Sun({ L }: { L: RegionLayout }) {
   const light = useRef<THREE.DirectionalLight>(null);
   const target = useRef(new THREE.Object3D());
   const waterAcc = useRef(0);
+  const dir = useMemo(() => new THREE.Vector3(...L.biome.sun.dir).normalize(), [L]);
+  const G = groundFor(L);
   useEffect(() => {
     if (light.current) light.current.target = target.current;
   }, []);
@@ -35,11 +35,11 @@ function Sun() {
     const x = Math.round(player.x / snap) * snap, z = Math.round(player.z / snap) * snap;
     target.current.position.set(x, player.y, z);
     target.current.updateMatrixWorld();
-    l.position.set(x + SUN_DIR.x * 50, player.y + SUN_DIR.y * 50, z + SUN_DIR.z * 50);
+    l.position.set(x + dir.x * 50, player.y + dir.y * 50, z + dir.z * 50);
     waterAcc.current += dt;
-    if (waterAcc.current > 0.3) {
+    if (waterAcc.current > 0.3 && L.biome.ambience.water) {
       waterAcc.current = 0;
-      const d = Math.min(G.river(player.x, player.z) - MEADOW.river.width / 2, ...MEADOW.ponds.map((p) => Math.hypot(player.x - p.center[0], player.z - p.center[1]) - p.radius));
+      const d = Math.min(G.river(player.x, player.z) - L.river.width / 2, ...L.ponds.map((p) => Math.hypot(player.x - p.center[0], player.z - p.center[1]) - p.radius));
       ambience.setWater(1 - Math.max(0, d) / 22);
     }
   });
@@ -47,8 +47,8 @@ function Sun() {
     <>
       <directionalLight
         ref={light}
-        intensity={2.5}
-        color="#fff2dc"
+        intensity={L.biome.sun.intensity}
+        color={L.biome.sun.color}
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-camera-left={-32}
@@ -65,29 +65,51 @@ function Sun() {
   );
 }
 
-function Meadow() {
+/** Extra set pieces per region (landmarks that aren't generic props). New regions register theirs here. */
+export const REGION_EXTRAS: Record<string, () => React.JSX.Element> = {};
+
+function Outdoor({ L }: { L: RegionLayout }) {
+  const b = L.biome;
+  const d = b.sun.dir;
+  const Extras = REGION_EXTRAS[L.region];
   return (
-    <group>
-      <Atmos bg="#a8d0f0" fog="#cfe2ef" near={55} far={175} />
-      <Sky distance={450} sunPosition={[SUN_DIR.x * 100, SUN_DIR.y * 100, SUN_DIR.z * 100]} turbidity={4.5} rayleigh={1} mieCoefficient={0.004} mieDirectionalG={0.85} />
-      <hemisphereLight args={['#dceeff', '#5a7a3a', 0.75]} />
-      <Sun />
-      <MeadowTerrain />
-      <MeadowWater />
-      <Vegetation />
-      <Village />
-      <Npcs area="meadow" />
-      <WildCreatures />
-      <Pollen />
-    </group>
+    <RegionCtx.Provider value={L}>
+      <group>
+        <Atmos bg={b.sky.bg} fog={b.sky.fog} near={b.sky.fogNear} far={b.sky.fogFar} />
+        <Sky distance={450} sunPosition={[d[0] * 100, d[1] * 100, d[2] * 100]} turbidity={b.sky.turbidity} rayleigh={b.sky.rayleigh} mieCoefficient={0.004} mieDirectionalG={0.85} />
+        <hemisphereLight args={[b.sky.hemiSky, b.sky.hemiGround, b.sky.hemi]} />
+        <Sun L={L} />
+        <MeadowTerrain />
+        <MeadowWater />
+        <Vegetation />
+        <Village />
+        {Extras && <Extras />}
+        <Npcs area={L.area} />
+        <WildCreatures area={L.area} />
+        <Pollen />
+      </group>
+    </RegionCtx.Provider>
   );
 }
 
+/** Interior scenes by id. */
+export const INTERIOR_SCENES: Record<string, () => React.JSX.Element> = {
+  training: TrainingHall,
+};
+
+/** Music per key (biome `music`, interior `music`). */
+const MUSIC: Record<string, () => void> = {
+  meadow: () => music.meadow(),
+  training: () => music.training(),
+};
+
 function AreaAudio({ area }: { area: AreaId }) {
   useEffect(() => {
-    if (area === 'meadow') music.meadow();
-    else music.training();
-    ambience.start(area === 'meadow');
+    const inside = interiorOf(area);
+    const L = layoutFor(area);
+    const key = inside ? inside.music : L.biome.music;
+    (MUSIC[key] ?? MUSIC.meadow)();
+    ambience.start(!inside && L.biome.ambience.water);
     return () => ambience.stop();
   }, [area]);
   return null;
@@ -95,16 +117,18 @@ function AreaAudio({ area }: { area: AreaId }) {
 
 export function WorldScene() {
   const area = useWorld((s) => s.area);
+  const outdoor = outdoorLayout(area);
+  const Interior = INTERIOR_SCENES[area];
   return (
     <group>
       <ShaderClock />
       <AreaAudio area={area} />
-      {area === 'meadow' ? (
-        <Meadow key="meadow" />
+      {outdoor ? (
+        <Outdoor key={area} L={outdoor} />
       ) : (
-        <group key="training">
-          <TrainingHall />
-          <Npcs area="training" />
+        <group key={area}>
+          {Interior && <Interior />}
+          <Npcs area={area} />
         </group>
       )}
       <Player key={`player-${area}`} area={area} />

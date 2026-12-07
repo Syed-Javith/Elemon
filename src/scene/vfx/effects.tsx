@@ -46,7 +46,7 @@ function Glow({ position, color, intensity, distance = 5 }: { position: THREE.Ve
 }
 
 // ---------------- Projectile family (fireball, energy ball, shadow orb) ----------------
-function Projectile({ req, from, to, impactAt, core, trailColor, wobble = 0, arcH = 0.7, headSize = 0.22 }: EffectProps & { core: string; trailColor: string; wobble?: number; arcH?: number; headSize?: number }) {
+function Projectile({ req, from, to, impactAt, core, trailColor, wobble = 0, arcH = 0.7, headSize = 0.22, hollow }: EffectProps & { core: string; trailColor: string; wobble?: number; arcH?: number; headSize?: number; hollow?: string }) {
   const prog = useProgress(req);
   const head = useRef<THREE.Mesh>(null);
   const light = useRef<THREE.PointLight>(null);
@@ -89,7 +89,14 @@ function Projectile({ req, from, to, impactAt, core, trailColor, wobble = 0, arc
     <group>
       <mesh ref={head}>
         <sphereGeometry args={[1, 16, 12]} />
-        <meshBasicMaterial color={core} toneMapped={false} />
+        <meshBasicMaterial color={core} toneMapped={false} transparent={!!hollow} opacity={hollow ? 0.45 : 1} depthWrite={!hollow} />
+        {hollow && (
+          // a light-swallowing core inside a thin glowing shell
+          <mesh scale={0.72}>
+            <sphereGeometry args={[1, 16, 12]} />
+            <meshBasicMaterial color={hollow} />
+          </mesh>
+        )}
       </mesh>
       <pointLight ref={light} color={trailColor} distance={6} decay={2} />
       <SoftPoints count={70} color={trailColor} core={core} update={trail} />
@@ -409,6 +416,148 @@ export function Impact({ req, to, impactAt }: EffectProps) {
         <meshBasicMaterial color="#ffffff" transparent toneMapped={false} side={THREE.DoubleSide} />
       </mesh>
       <SoftPoints count={50} color={req.color} core="#ffffff" update={stars} />
+    </group>
+  );
+}
+
+// ---------------- Ice shards ----------------
+/** A fan of spinning ice crystals that converge on the target, then a frost burst and drifting rime. */
+export function IceShards({ req, from, to, impactAt }: EffectProps) {
+  const prog = useProgress(req);
+  const N = 7;
+  const shards = useRef<(THREE.Mesh | null)[]>([]);
+  const offs = useMemo(() => Array.from({ length: N }, (_, i) => new THREE.Vector3((hash(i, 1) - 0.5) * 1.4, (hash(i, 2) - 0.3) * 1.0, (hash(i, 3) - 0.5) * 1.4)), []);
+  const dir = useMemo(() => to.clone().sub(from).normalize(), [from, to]);
+  const q = useMemo(() => new THREE.Quaternion(), []);
+  useFrame(() => {
+    const p = prog();
+    shards.current.forEach((s, i) => {
+      if (!s) return;
+      const lp = clamp01((p - i * 0.035) / impactAt);
+      s.visible = lp > 0 && lp < 1;
+      // fan out from the attacker, then converge
+      s.position.copy(from).lerp(to, lp).addScaledVector(offs[i], Math.sin(lp * Math.PI) * 0.9);
+      q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      s.quaternion.copy(q);
+      s.rotateY(p * 14 + i);
+      s.scale.setScalar(0.18 + 0.08 * hash(i, 4));
+    });
+  });
+  const frost = (i: number, o: ParticleOut) => {
+    burst(i, o, to, prog(), impactAt, 1.5, 0.2);
+    o.y -= (prog() - impactAt) * 0.6; // rime settles
+  };
+  return (
+    <group>
+      {Array.from({ length: N }, (_, i) => (
+        <mesh key={i} ref={(m) => { shards.current[i] = m; }}>
+          <octahedronGeometry args={[1, 0]} />
+          <meshStandardMaterial color="#d8f6ff" emissive="#7fdcec" emissiveIntensity={0.9} roughness={0.1} metalness={0.1} transparent opacity={0.9} />
+        </mesh>
+      ))}
+      <SoftPoints count={80} color="#9fe8ff" core="#ffffff" update={frost} />
+      <Glow position={to} color="#9fe8ff" intensity={4} />
+    </group>
+  );
+}
+
+// ---------------- Dark: void orb and shadow claw ----------------
+export const VoidOrb = (p: EffectProps) => <Projectile {...p} core="#b06aff" trailColor="#4a1a6a" hollow="#0c0412" wobble={0.2} arcH={0.25} headSize={0.3} />;
+
+/** Three dark claw slashes raked across the target. */
+export function ShadowClaw({ req, to, impactAt }: EffectProps) {
+  const prog = useProgress(req);
+  const slashes = useRef<(THREE.Mesh | null)[]>([]);
+  useFrame(({ camera }) => {
+    const p = prog();
+    slashes.current.forEach((s, i) => {
+      if (!s) return;
+      const start = impactAt - 0.12 + i * 0.06;
+      const k = clamp01((p - start) / 0.25);
+      s.visible = k > 0 && k < 1;
+      s.position.copy(to).add(new THREE.Vector3((i - 1) * 0.34, 0.1, 0.4).applyQuaternion(camera.quaternion));
+      s.quaternion.copy(camera.quaternion);
+      s.rotateZ(-0.6);
+      s.scale.set(0.12 + 0.16 * Math.sin(k * Math.PI), 0.5 + k * 1.7, 1);
+      (s.material as THREE.MeshBasicMaterial).opacity = Math.sin(k * Math.PI);
+    });
+  });
+  const smoke = (i: number, o: ParticleOut) => {
+    burst(i, o, to, prog(), impactAt, 1.1, 0.3);
+    o.alpha *= 0.8;
+  };
+  // a slash is a soft-edged blade: bright centre fading to the edges
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 16;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    const grad = g.createLinearGradient(0, 0, 16, 0);
+    grad.addColorStop(0, 'rgba(255,255,255,0)');
+    grad.addColorStop(0.5, 'rgba(255,255,255,1)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 16, 128);
+    const t = new THREE.CanvasTexture(c);
+    return t;
+  }, []);
+  return (
+    <group>
+      {[0, 1, 2].map((i) => (
+        <mesh key={i} ref={(m) => { slashes.current[i] = m; }}>
+          <planeGeometry args={[1, 1]} />
+          <meshBasicMaterial color="#ff4a8a" map={tex} transparent toneMapped={false} side={THREE.DoubleSide} depthWrite={false} blending={THREE.AdditiveBlending} />
+        </mesh>
+      ))}
+      <SoftPoints count={50} color="#7a2ab8" core="#e0a0ff" update={smoke} />
+      <Glow position={to} color="#c84aff" intensity={3} />
+    </group>
+  );
+}
+
+// ---------------- Psychic rings ----------------
+/** Concentric pink rings pulse from the attacker's brow while motes spiral into the target. */
+export function PsyRings({ req, from, to, impactAt }: EffectProps) {
+  const prog = useProgress(req);
+  const rings = useRef<(THREE.Mesh | null)[]>([]);
+  const quat = useMemo(() => new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), to.clone().sub(from).normalize()), [from, to]);
+  useFrame(() => {
+    const p = prog();
+    rings.current.forEach((r, i) => {
+      if (!r) return;
+      const lp = clamp01((p - i * 0.1) / impactAt);
+      r.position.copy(from).lerp(to, lp);
+      r.scale.setScalar(0.25 + Math.sin(lp * Math.PI) * 0.5 + lp * 0.3);
+      r.rotation.z = p * 6;
+      r.visible = lp > 0 && lp < 1;
+      (r.material as THREE.MeshBasicMaterial).opacity = 0.85 * Math.sin(lp * Math.PI * 0.9 + 0.2);
+    });
+  });
+  const motes = (i: number, o: ParticleOut) => {
+    const p = prog();
+    const d = hash(i, 0) * 0.35;
+    const lp = clamp01((p - d) / impactAt);
+    if (lp <= 0) return;
+    if (lp >= 1) return burst(i, o, to, p, impactAt, 1.3, 0.2);
+    tmp.copy(from).lerp(to, lp);
+    const a = lp * 14 + hash(i, 1) * 6.28;
+    const r = 0.6 * (1 - lp);
+    o.x = tmp.x + Math.cos(a) * r;
+    o.y = tmp.y + Math.sin(a) * r;
+    o.z = tmp.z + Math.sin(a * 0.7) * r;
+    o.size = 0.16;
+    o.alpha = 1;
+  };
+  return (
+    <group>
+      {Array.from({ length: 4 }, (_, i) => (
+        <mesh key={i} ref={(m) => { rings.current[i] = m; }} quaternion={quat}>
+          <torusGeometry args={[1, 0.05, 8, 40]} />
+          <meshBasicMaterial color="#ff8ac4" transparent opacity={0.85} toneMapped={false} />
+        </mesh>
+      ))}
+      <SoftPoints count={90} color="#ff5fa8" core="#ffe0f0" update={motes} />
+      <Glow position={to} color="#ff5fa8" intensity={4} />
     </group>
   );
 }

@@ -7,9 +7,9 @@ import { sfx } from '../../audio/soundEngine';
 import { CreatureActor } from '../../scene/CreatureModel';
 import { exploreBlocked, useExplore } from '../../store/exploreStore';
 import { useWorld } from '../../store/worldStore';
-import { director, startWildBattle, talkTo, worldClock } from '../actions';
+import { directorFor, startWildBattle, talkTo, worldClock } from '../actions';
 import { collisionFor } from '../collision';
-import { MEADOW } from '../meadow';
+import { interiorOf, npcsIn } from '../areas';
 import type { AreaId, NpcDef, V2 } from '../types';
 import { groundY } from './Player';
 import { Humanoid, type Motion } from './Humanoid';
@@ -131,7 +131,7 @@ const Npc = memo(function Npc({ npc, area }: { npc: NpcDef; area: AreaId }) {
           <spriteMaterial map={markTex} transparent depthWrite={false} />
         </sprite>
       )}
-      {npc.team && !defeated && npc.area === 'meadow' && (
+      {npc.team && !defeated && !interiorOf(npc.area) && (
         <mesh position={[0, top + 0.78, 0]}>
           <octahedronGeometry args={[0.14, 0]} />
           <meshStandardMaterial color="#ff6a4a" emissive="#ff3a2a" emissiveIntensity={0.6} />
@@ -147,8 +147,7 @@ const Npc = memo(function Npc({ npc, area }: { npc: NpcDef; area: AreaId }) {
 export function Npcs({ area }: { area: AreaId }) {
   return (
     <group>
-      {MEADOW.npcs
-        .filter((n) => n.area === area)
+      {npcsIn(area)
         .map((n) => (
           <Npc key={n.id} npc={n} area={area} />
         ))}
@@ -189,9 +188,9 @@ function Sparkle({ view }: { view: WildView }) {
   );
 }
 
-const walkable = (x: number, z: number) => !collisionFor('meadow').blocked(x, z, 0.5);
-
-export function WildCreatures() {
+export function WildCreatures({ area }: { area: AreaId }) {
+  const director = directorFor(area);
+  const walkable = useMemo(() => (x: number, z: number) => !collisionFor(area).blocked(x, z, 0.5), [area]);
   const views = useRef(new Map<number, WildView>());
   const [list, setList] = useState<{ uid: number; species: string; rare: boolean }[]>([]);
   const acc = useRef(0);
@@ -215,7 +214,7 @@ export function WildCreatures() {
     for (const s of director.spawns) {
       let v = views.current.get(s.uid);
       if (!v) views.current.set(s.uid, (v = { pos: new THREE.Vector3(), look: new THREE.Vector3() }));
-      v.pos.set(s.x, groundY('meadow', s.x, s.z), s.z);
+      v.pos.set(s.x, groundY(area, s.x, s.z), s.z);
       v.look.set(s.x + Math.sin(s.heading), v.pos.y, s.z + Math.cos(s.heading));
     }
     for (const uid of views.current.keys()) if (!director.spawns.some((s) => s.uid === uid)) views.current.delete(uid);

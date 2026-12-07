@@ -201,11 +201,13 @@ Damage = floor( Base × STAB × Type × Crit × Random × Burn )
 | Paralysis | Speed halved; 25% chance to lose the turn | Electric |
 
 ### Type chart
-The game uses an original chart of 11 types: Normal, Fire, Water, Grass, Electric, Rock, Flying, Ghost, Poison, Dragon and Fighting. Some examples:
+The game uses an original chart of 14 types: Normal, Fire, Water, Grass, Electric, Rock, Flying, Ghost, Poison, Dragon, Fighting, Ice, Dark and Psychic. Some examples:
 - Grass vs Water/Rock is **4×**.
 - Fire vs Water/Rock is **0.25×**.
+- Ice vs Grass/Flying is **4×**; Fire, Rock and Fighting all shatter Ice.
+- Dark preys on Ghost and Psychic; Fighting beats Dark.
 - Normal and Fighting moves have **no effect** on Ghost types.
-- Electric moves have **no effect** on Rock types.
+- Electric moves have **no effect** on Rock types, and Psychic moves have **no effect** on Dark types.
 
 The full chart is in [`src/data/types.ts`](src/data/types.ts).
 
@@ -310,6 +312,9 @@ elemon-arena-3d/
    ├─ world/                  # exploration: pure config + logic (no React/Three)
    │  ├─ types.ts             # region, location, habitat, NPC, building, prop, interactable types
    │  ├─ regions.ts           # the eight regions, map positions, unlock requirements
+   │  ├─ areas.ts             # registry of every loadable area: region layouts and interiors
+   │  ├─ biomes.ts            # sky, light, terrain colours, liquid, vegetation, particles, music per biome
+   │  ├─ progress.ts          # region unlock / clear rules and requirement checklists
    │  ├─ meadow.ts            # Verdant Meadow layout (paths, river, village, NPCs, habitats, interactables)
    │  ├─ terrain.ts · scatter.ts · collision.ts   # height field, seeded vegetation, collision
    │  ├─ encounters.ts        # spawn tables, rarity, the encounter director
@@ -344,8 +349,9 @@ elemon-arena-3d/
 - **The battle store is the director.** It plays events one at a time. For each event it moves the camera, spawns effects, triggers animations, updates HP and plays sounds, then waits. Text waits can be skipped. After a battle it runs the XP, level-up, move-learning and evolution flows.
 - **Effects are stateless.** Particle effects are pure functions of a pausable game clock. That makes hit-stop work everywhere for free.
 - **Per-frame values live outside React.** Camera shake, the evolution glow and particle positions are mutated in `useFrame`, so React doesn't re-render every frame.
-- **The world reuses the battle system.** World battles go through `startEncounter({ stage, source: 'world', backdrop, mode, onFinish })`. `backdrop` picks the stadium, meadow or training surroundings. `mode` is `normal`, `sim` (rental creature, nothing saved) or `dummy` (target practice). `onFinish` receives the battle stats, which challenges and quests use. Gauntlet battles call the same function with `source: 'gauntlet'`, so the gauntlet and Champion are unchanged.
-- **World config is separate from rendering.** Everything under `src/world/` except `scene/` is plain TypeScript data and logic, covered by `tests/world.test.ts`. Only the current area is mounted (the meadow or the Training Center interior), and leaving one disposes its geometry and materials. Repeated objects (trees, rocks, bushes, flowers, grass) are instanced. Wind and water are small `onBeforeCompile` shader tweaks, with no extra post-processing.
+- **The world reuses the battle system.** World battles go through `startEncounter({ stage, source: 'world', backdrop, mode, onFinish })`. `backdrop` picks the surroundings: the stadium, the training ring, or a biome's field (`BACKDROPS` in `FieldBackdrop.tsx`). `mode` is `normal`, `sim` (rental creature, nothing saved) or `dummy` (target practice). `onFinish` receives the battle stats, which challenges and quests use. Gauntlet battles call the same function with `source: 'gauntlet'`, so the gauntlet and Champion are unchanged.
+- **World config is separate from rendering.** Everything under `src/world/` except `scene/` is plain TypeScript data and logic, covered by `tests/world.test.ts` and `tests/regions.test.ts`. Only the current area is mounted (a region's outdoor layout or an interior), and leaving one disposes its geometry and materials.
+- **Regions plug in as data.** A region is a `RegionLayout` (terrain features, settlement, NPCs, habitats, interactables, arrival points) plus a `BiomeDef` (sky, light, terrain colours, liquid, vegetation palettes and densities, particles, music, battle backdrop). `areas.ts` registers layouts and interiors; the scene, collision, encounters, map, quests and battles all look the current area up there. Region gates (`exit:<region>`) check `progress.ts`: level, beaten trainers, finished quests and cleared regions (a region is cleared when every outdoor trainer in it is beaten). Saves from earlier versions migrate automatically. Repeated objects (trees, rocks, bushes, flowers, grass) are instanced. Wind and water are small `onBeforeCompile` shader tweaks, with no extra post-processing.
 
 ---
 

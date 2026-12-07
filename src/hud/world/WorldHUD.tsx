@@ -8,12 +8,19 @@ import { useParty } from '../../store/partyStore';
 import { useWorld } from '../../store/worldStore';
 import { getSpecies } from '../../data/species';
 import { flushDeferred, runAction } from '../../world/actions';
-import { MEADOW } from '../../world/meadow';
+import { interiorOf, layoutFor } from '../../world/areas';
 import { objectiveCount, questAvailable, QUESTS } from '../../world/quests';
 import { interact, keys, player } from '../../world/scene/runtime';
 import { ChallengePanel, DummyPanel, SimPanel } from './TrainingPanels';
 import { QuestLog } from './QuestLog';
 import { WorldMap } from './WorldMap';
+
+/** Region line of the location banner (the settlement's name when indoors). */
+function regionLabel(area: string) {
+  const L = layoutFor(area);
+  if (!interiorOf(area)) return L.name;
+  return L.locations.find((l) => l.kind === 'village')?.name.replace(/ Village$/, '') ?? L.name;
+}
 
 /** Name of the location the player is in right now. */
 function useLocationName() {
@@ -21,16 +28,19 @@ function useLocationName() {
   const [name, setName] = useState('');
   useEffect(() => {
     const tick = () => {
-      if (useWorld.getState().area === 'training') return setName('Training Center');
+      const cur = useWorld.getState().area;
+      const inside = interiorOf(cur);
+      if (inside) return setName(inside.name);
+      const L = layoutFor(cur);
       let best = '', bd = Infinity;
-      for (const l of MEADOW.locations) {
+      for (const l of L.locations) {
         const d = Math.hypot(l.pos[0] - player.x, l.pos[1] - player.z) / l.radius;
         if (d < 1 && d < bd && (!l.hidden || useWorld.getState().discovered.includes(l.id))) {
           bd = d;
           best = l.name;
         }
       }
-      setName(best || 'Verdant Meadow');
+      setName(best || L.name);
     };
     tick();
     const id = setInterval(tick, 400);
@@ -245,7 +255,7 @@ export function WorldHUD() {
     <div className="screen world-hud">
       <div className="world-top">
         <div className="location-banner glass">
-          <div className="lb-region">{area === 'training' ? 'Brookhollow' : 'Verdant Meadow'}</div>
+          <div className="lb-region">{regionLabel(area)}</div>
           <div className="lb-name">{location}</div>
         </div>
         <div className="world-buttons">

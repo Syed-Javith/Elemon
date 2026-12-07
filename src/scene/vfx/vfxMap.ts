@@ -20,6 +20,11 @@ const BY_ID: Record<string, VfxKind> = {
   'tide-crash': 'waterBeam',
   spark: 'lightning',
   'venom-sting': 'sludge',
+  'frost-nip': 'iceShards',
+  'glacier-crash': 'iceShards',
+  'umbral-claw': 'shadowClaw',
+  'night-ambush': 'shadowClaw',
+  'astral-crush': 'psyRings',
 };
 
 const SPECIAL_BY_TYPE: Record<string, VfxKind> = {
@@ -34,6 +39,9 @@ const SPECIAL_BY_TYPE: Record<string, VfxKind> = {
   normal: 'energyBall',
   rock: 'rockFall',
   fighting: 'impact',
+  ice: 'iceShards',
+  dark: 'voidOrb',
+  psychic: 'psyRings',
 };
 
 const DURATION: Record<VfxKind, [number, number]> = {
@@ -52,6 +60,10 @@ const DURATION: Record<VfxKind, [number, number]> = {
   debuff: [1.1, 0.5],
   statusCloud: [1.2, 0.5],
   heal: [1.2, 0.5],
+  iceShards: [1.1, 0.55],
+  voidOrb: [1.2, 0.65],
+  shadowClaw: [0.9, 0.45],
+  psyRings: [1.2, 0.6],
 };
 
 export function planFor(kind: VfxKind, color: string): VfxPlan {

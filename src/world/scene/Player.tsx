@@ -11,18 +11,18 @@ import { useWorld } from '../../store/worldStore';
 import { CreatureActor } from '../../scene/CreatureModel';
 import { discoverLocation, runAction, talkTo } from '../actions';
 import { collisionFor } from '../collision';
-import { MEADOW, TRAINING_HALL } from '../meadow';
+import { interiorOf, layoutFor, npcsIn } from '../areas';
 import { groundFor } from '../terrain';
 import type { AreaId } from '../types';
 import { Humanoid, PLAYER_LOOK, type Motion } from './Humanoid';
 import { interact, keys, npcLive, orbit, player, teleport } from './runtime';
 
-const G = groundFor(MEADOW);
 const RADIUS = 0.38;
 const WALK = 4.3, RUN = 7.6, ACCEL = 11, DECEL = 14;
 
 export function groundY(area: AreaId, x: number, z: number) {
-  if (area !== 'meadow') return 0;
+  if (interiorOf(area)) return 0;
+  const G = groundFor(layoutFor(area));
   const h = G.height(x, z);
   return G.onBridge(x, z) ? Math.max(h, 0.42) : h;
 }
@@ -183,7 +183,8 @@ export function Player({ area }: { area: AreaId }) {
     stepAcc.current += player.speed * dt;
     if (stepAcc.current > (player.running ? 1.5 : 1.15)) {
       stepAcc.current = 0;
-      sfx.step(area === 'meadow' && G.path(player.x, player.z) > 0 ? 'grass' : 'hard');
+      const L = layoutFor(area);
+      sfx.step(!interiorOf(area) && L.biome.step === 'grass' && groundFor(L).path(player.x, player.z) > 0 ? 'grass' : 'hard');
     }
 
     // ---- partner follows ~1.7 m behind
@@ -209,11 +210,12 @@ export function Player({ area }: { area: AreaId }) {
     const target = new THREE.Vector3(player.x, player.y + 1.45, player.z);
     const cp = Math.cos(orbit.pitch);
     const want = new THREE.Vector3(target.x + sy * cp * orbit.dist, target.y + Math.sin(orbit.pitch) * orbit.dist, target.z + cy * cp * orbit.dist);
-    if (area === 'meadow') want.y = Math.max(want.y, groundY(area, want.x, want.z) + 0.6);
+    const inside = interiorOf(area);
+    if (!inside) want.y = Math.max(want.y, groundY(area, want.x, want.z) + 0.6);
     else {
-      want.x = Math.max(-TRAINING_HALL.halfX + 0.6, Math.min(TRAINING_HALL.halfX - 0.6, want.x));
-      want.z = Math.max(-TRAINING_HALL.halfZ + 0.6, Math.min(TRAINING_HALL.halfZ - 0.6, want.z));
-      want.y = Math.min(want.y, 6.2);
+      want.x = Math.max(-inside.half[0] + 0.6, Math.min(inside.half[0] - 0.6, want.x));
+      want.z = Math.max(-inside.half[1] + 0.6, Math.min(inside.half[1] - 0.6, want.z));
+      want.y = Math.min(want.y, inside.ceiling);
     }
     if (lastTeleport.current !== teleport.n) {
       camPos.current.copy(want);
@@ -229,13 +231,13 @@ export function Player({ area }: { area: AreaId }) {
 
     // ---- interaction target (nearest in range)
     let best: { d: number; label: string; run: () => void; id: string } | null = null;
-    for (const it of MEADOW.interactables) {
+    const here = layoutFor(area);
+    for (const it of here.interactables) {
       if (it.area !== area) continue;
       const d = Math.hypot(it.pos[0] - player.x, it.pos[1] - player.z);
       if (d < it.radius && (!best || d < best.d)) best = { d, label: it.label, run: () => runAction(it.action), id: it.id };
     }
-    for (const n of MEADOW.npcs) {
-      if (n.area !== area) continue;
+    for (const n of npcsIn(area)) {
       const live = npcLive.get(n.id);
       const nx = live?.x ?? n.pos[0], nz = live?.z ?? n.pos[1];
       const d = Math.hypot(nx - player.x, nz - player.z);
@@ -253,9 +255,9 @@ export function Player({ area }: { area: AreaId }) {
 
     // ---- discovery + periodic save
     discoverAcc.current += dt;
-    if (discoverAcc.current > 0.3 && area === 'meadow') {
+    if (discoverAcc.current > 0.3 && !interiorOf(area)) {
       discoverAcc.current = 0;
-      for (const l of MEADOW.locations) if (l.id !== 'training-center' && Math.hypot(l.pos[0] - player.x, l.pos[1] - player.z) < l.radius) discoverLocation(l.id);
+      for (const l of here.locations) if (l.kind !== 'training' && Math.hypot(l.pos[0] - player.x, l.pos[1] - player.z) < l.radius) discoverLocation(l.id);
     }
     saveAcc.current += dt;
     if (saveAcc.current > 1 && useWorld.getState().area === area) {

@@ -3,13 +3,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
-import { fbm, groundFor, WATER_Y } from '../terrain';
+import { fbm, groundFor } from '../terrain';
 import { scatterCached, type SmallInst } from '../scatter';
-import { MEADOW } from '../meadow';
-import type { V2 } from '../types';
-
-const L = MEADOW;
-const G = groundFor(L);
+import type { BiomeDef, RegionLayout, V2 } from '../types';
+import { useRegion } from './regionContext';
 
 /** Shared shader clock for wind and water. */
 export const uTime = { value: 0 };
@@ -22,20 +19,26 @@ export function ShaderClock() {
 
 // ------------------------------------------------------------------ terrain
 
-const C = {
-  grass: new THREE.Color('#6fb14a'),
-  grassDry: new THREE.Color('#a8bf55'),
-  grassDark: new THREE.Color('#4e8f3a'),
-  forest: new THREE.Color('#3f7432'),
-  path: new THREE.Color('#c9a874'),
-  pathEdge: new THREE.Color('#a8a060'),
-  sand: new THREE.Color('#d8c890'),
-  mud: new THREE.Color('#7a6a48'),
-  rock: new THREE.Color('#8a8a82'),
-  snow: new THREE.Color('#e8eef0'),
-};
+function groundColors(b: BiomeDef) {
+  const g = b.ground;
+  return {
+    grass: new THREE.Color(g.base),
+    grassDry: new THREE.Color(g.dry),
+    grassDark: new THREE.Color(g.dark),
+    forest: new THREE.Color(g.forest),
+    path: new THREE.Color(g.path),
+    pathEdge: new THREE.Color(g.pathEdge),
+    sand: new THREE.Color(g.shore),
+    mud: new THREE.Color(g.mud),
+    rock: new THREE.Color(g.rock),
+    snow: new THREE.Color(g.peak),
+  };
+}
 
-function terrainGeometry(): THREE.BufferGeometry {
+function terrainGeometry(L: RegionLayout): THREE.BufferGeometry {
+  const G = groundFor(L);
+  const C = groundColors(L.biome);
+  const { rockFrom, peakFrom } = L.biome.ground;
   const ext = L.size + 26;
   const seg = 230;
   const geo = new THREE.PlaneGeometry(ext * 2, ext * 2, seg, seg);
@@ -65,8 +68,8 @@ function terrainGeometry(): THREE.BufferGeometry {
       c.lerp(pd < 0 ? C.path : C.pathEdge, Math.min(1, k * 1.3) * (0.85 + 0.15 * fbm(x * 0.6, z * 0.6, 2)));
     }
     // mountains: rock, then snow caps
-    if (h > 6) c.lerp(C.rock, Math.min(1, (h - 6) / 6));
-    if (h > 21) c.lerp(C.snow, Math.min(1, (h - 21) / 4));
+    if (h > rockFrom) c.lerp(C.rock, Math.min(1, (h - rockFrom) / 6));
+    if (h > peakFrom) c.lerp(C.snow, Math.min(1, (h - peakFrom) / 4));
     col[i * 3] = c.r;
     col[i * 3 + 1] = c.g;
     col[i * 3 + 2] = c.b;
@@ -77,7 +80,8 @@ function terrainGeometry(): THREE.BufferGeometry {
 }
 
 export function MeadowTerrain() {
-  const geo = useMemo(terrainGeometry, []);
+  const L = useRegion();
+  const geo = useMemo(() => terrainGeometry(L), [L]);
   const mat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 }), []);
   useEffect(() => () => (geo.dispose(), mat.dispose()), [geo, mat]);
   return <mesh geometry={geo} material={mat} receiveShadow />;
@@ -123,8 +127,8 @@ function ribbon(points: V2[], width: number, y: number): THREE.BufferGeometry {
   return g;
 }
 
-function waterMaterial(flow: number) {
-  const m = new THREE.MeshStandardMaterial({ color: '#3f9fd0', roughness: 0.12, metalness: 0.15, transparent: true, opacity: 0.82 });
+function waterMaterial(flow: number, liquid: BiomeDef['liquid'] = { kind: 'water', color: '#3f9fd0', level: -0.45, opacity: 0.82 }) {
+  const m = new THREE.MeshStandardMaterial({ color: liquid.color, roughness: 0.12, metalness: 0.15, transparent: true, opacity: liquid.opacity });
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uTime = uTime;
     sh.uniforms.uFlow = { value: flow };
@@ -152,24 +156,34 @@ function waterMaterial(flow: number) {
   return m;
 }
 
+/** Liquid surface materials by kind; new liquids (lava, ice) are added here. */
+export const LIQUIDS: Record<string, (flow: number, liquid: BiomeDef['liquid']) => THREE.Material> = {
+  water: waterMaterial,
+};
+
 export function MeadowWater() {
-  const river = useMemo(() => ribbon(L.river.points, L.river.width + 2.6, WATER_Y), []);
-  const riverMat = useMemo(() => waterMaterial(1), []);
-  const pondMat = useMemo(() => waterMaterial(0), []);
+  const L = useRegion();
+  const liquid = L.biome.liquid;
+  const make = LIQUIDS[liquid.kind] ?? waterMaterial;
+  const river = useMemo(() => (L.river.points.length > 1 ? ribbon(L.river.points, L.river.width + 2.6, liquid.level) : null), [L, liquid.level]);
+  const riverMat = useMemo(() => make(1, liquid), [make, liquid]);
+  const pondMat = useMemo(() => make(0, liquid), [make, liquid]);
   const pondGeo = useMemo(() => new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), []);
-  useEffect(() => () => (river.dispose(), riverMat.dispose(), pondMat.dispose(), pondGeo.dispose()), [river, riverMat, pondMat, pondGeo]);
+  useEffect(() => () => (river?.dispose(), riverMat.dispose(), pondMat.dispose(), pondGeo.dispose()), [river, riverMat, pondMat, pondGeo]);
+  if (liquid.kind === 'none') return null;
   return (
     <group>
-      <mesh geometry={river} material={riverMat} receiveShadow />
+      {river && <mesh geometry={river} material={riverMat} receiveShadow />}
       {L.ponds.map((p, i) => (
-        <mesh key={i} geometry={pondGeo} material={pondMat} position={[p.center[0], WATER_Y + 0.01, p.center[1]]} scale={p.radius + 1.6} receiveShadow />
+        <mesh key={i} geometry={pondGeo} material={pondMat} position={[p.center[0], liquid.level + 0.01, p.center[1]]} scale={p.radius + 1.6} receiveShadow />
       ))}
-      <Lilies />
+      {L.biome.veg.lilies && <Lilies L={L} />}
     </group>
   );
 }
 
-function Lilies() {
+function Lilies({ L }: { L: RegionLayout }) {
+  const WATER_Y = L.biome.liquid.level;
   const ref = useRef<THREE.InstancedMesh>(null);
   const items = useMemo(() => {
     const out: [number, number, number][] = [];
@@ -179,7 +193,7 @@ function Lilies() {
         out.push([p.center[0] + Math.cos(a) * r, p.center[1] + Math.sin(a) * r, a]);
       }
     return out;
-  }, []);
+  }, [L]);
   useLayoutEffect(() => {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion();
     items.forEach(([x, z, a], i) => {
@@ -188,7 +202,7 @@ function Lilies() {
       ref.current!.setMatrixAt(i, m);
     });
     ref.current!.instanceMatrix.needsUpdate = true;
-  }, [items]);
+  }, [items, WATER_Y]);
   return (
     <instancedMesh ref={ref} args={[undefined, undefined, items.length]}>
       <circleGeometry args={[0.6, 12, 0.4, Math.PI * 1.8]} />
@@ -271,18 +285,22 @@ function useInstances(ref: React.RefObject<THREE.InstancedMesh | null>, items: I
   }, [ref, items, palette, yOff, scale, tilt]);
 }
 
-const PAL = {
-  leaf: ['#3f8f3a', '#58a83e', '#76b840', '#4a9a52'].map((c) => new THREE.Color(c)),
-  pine: ['#2f6a3c', '#3a7a42', '#2a5e44'].map((c) => new THREE.Color(c)),
-  trunk: ['#6a4a30', '#7a5636'].map((c) => new THREE.Color(c)),
-  rock: ['#8e8e88', '#a09a90', '#7a7c80', '#9a9488'].map((c) => new THREE.Color(c)),
-  bush: ['#3e8a36', '#4f9e3a', '#5aa648'].map((c) => new THREE.Color(c)),
-  flower: ['#ffffff', '#ffd23a', '#ff7aa8', '#b88aff', '#ff6a4a', '#7ac8ff'].map((c) => new THREE.Color(c)),
-  grass: ['#5fa642', '#74b84a', '#8cc252', '#6aae3e'].map((c) => new THREE.Color(c)),
-  tall: ['#4f9a3a', '#5ea846', '#79b04a'].map((c) => new THREE.Color(c)),
-};
+type Palettes = Record<'leaf' | 'pine' | 'trunk' | 'rock' | 'bush' | 'flower' | 'grass' | 'tall', THREE.Color[]>;
+const palCache = new WeakMap<BiomeDef, Palettes>();
+function palettes(b: BiomeDef): Palettes {
+  let p = palCache.get(b);
+  if (!p) {
+    const v = b.veg;
+    const m = (a: string[]) => a.map((c) => new THREE.Color(c));
+    p = { leaf: m(v.leaf), pine: m(v.pine), trunk: m(v.trunk), rock: m(v.rock), bush: m(v.bush), flower: m(v.flower), grass: m(v.grass), tall: m(v.tall) };
+    palCache.set(b, p);
+  }
+  return p;
+}
 
-function Trees() {
+function Trees({ L }: { L: RegionLayout }) {
+  const PAL = palettes(L.biome);
+  const W = L.biome.veg.wind;
   const sc = scatterCached(L);
   const round = useMemo(() => sc.trees.filter((t) => t.kind === 'round'), [sc]);
   const pine = useMemo(() => sc.trees.filter((t) => t.kind === 'pine'), [sc]);
@@ -306,10 +324,10 @@ function Trees() {
   const mats = useMemo(
     () => ({
       trunk: new THREE.MeshStandardMaterial({ roughness: 0.9 }),
-      leaf: windy(new THREE.MeshStandardMaterial({ roughness: 0.8, flatShading: true }), 0.12, 2),
-      pine: windy(new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), 0.08, 2),
+      leaf: windy(new THREE.MeshStandardMaterial({ roughness: 0.8, flatShading: true }), 0.12 * W, 2),
+      pine: windy(new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), 0.08 * W, 2),
     }),
-    [],
+    [W],
   );
   useEffect(() => () => {
     Object.values(geo).forEach((g) => g.dispose());
@@ -327,7 +345,8 @@ function Trees() {
   );
 }
 
-function Rocks() {
+function Rocks({ L }: { L: RegionLayout }) {
+  const PAL = palettes(L.biome);
   const sc = scatterCached(L);
   const ref = useRef<THREE.InstancedMesh>(null);
   useInstances(ref, sc.rocks, PAL.rock, 0.15, [1.1, 0.7, 0.95], 0.5);
@@ -337,17 +356,20 @@ function Rocks() {
   return <instancedMesh ref={ref} args={[geo, mat, sc.rocks.length]} castShadow receiveShadow />;
 }
 
-function Bushes() {
+function Bushes({ L }: { L: RegionLayout }) {
+  const PAL = palettes(L.biome);
+  const W = L.biome.veg.wind;
   const sc = scatterCached(L);
   const ref = useRef<THREE.InstancedMesh>(null);
   useInstances(ref, sc.bushes, PAL.bush, 0.45, [1.2, 0.85, 1.1]);
   const geo = useMemo(() => new THREE.IcosahedronGeometry(0.8, 1), []);
-  const mat = useMemo(() => windy(new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), 0.05, 0.8), []);
+  const mat = useMemo(() => windy(new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), 0.05 * W, 0.8), [W]);
   useEffect(() => () => (geo.dispose(), mat.dispose()), [geo, mat]);
   return <instancedMesh ref={ref} args={[geo, mat, sc.bushes.length]} castShadow receiveShadow />;
 }
 
-function Flowers() {
+function Flowers({ L }: { L: RegionLayout }) {
+  const PAL = palettes(L.biome);
   const sc = scatterCached(L);
   const heads = useRef<THREE.InstancedMesh>(null);
   useInstances(heads, sc.flowers, PAL.flower, 0.32);
@@ -357,37 +379,58 @@ function Flowers() {
   return <instancedMesh ref={heads} args={[geo, mat, sc.flowers.length]} />;
 }
 
-function GrassField({ items, tall }: { items: SmallInst[]; tall: boolean }) {
+function GrassField({ items, tall, L }: { items: SmallInst[]; tall: boolean; L: RegionLayout }) {
+  const PAL = palettes(L.biome);
+  const W = L.biome.veg.wind;
   const ref = useRef<THREE.InstancedMesh>(null);
   useInstances(ref, items, tall ? PAL.tall : PAL.grass);
   const geo = useMemo(() => (tall ? tuftGeometry(7, 0.95, 0.09) : tuftGeometry(5, 0.42, 0.07)), [tall]);
   const mat = useMemo(
-    () => windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), tall ? 0.22 : 0.09, tall ? 0.95 : 0.4),
-    [tall],
+    () => windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), (tall ? 0.22 : 0.09) * W, tall ? 0.95 : 0.4),
+    [tall, W],
   );
   useEffect(() => () => (geo.dispose(), mat.dispose()), [geo, mat]);
   return <instancedMesh ref={ref} args={[geo, mat, items.length]} receiveShadow />;
 }
 
 export function Vegetation() {
+  const L = useRegion();
   const sc = scatterCached(L);
   return (
     <group>
-      <Trees />
-      <Rocks />
-      <Bushes />
-      <Flowers />
-      <GrassField items={sc.grass} tall={false} />
-      <GrassField items={sc.tallGrass} tall />
+      <Trees L={L} />
+      <Rocks L={L} />
+      <Bushes L={L} />
+      <Flowers L={L} />
+      <GrassField L={L} items={sc.grass} tall={false} />
+      <GrassField L={L} items={sc.tallGrass} tall />
     </group>
   );
 }
 
 // ------------------------------------------------------------------ ambient particles
 
+/** Drift per particle kind: [wind x, fall speed (negative = rises), wobble]. */
+const PARTICLE_MOTION: Record<string, [number, number, number]> = {
+  pollen: [0.25, 0, 0.3],
+  ash: [0.35, 0.35, 0.25],
+  snow: [0.6, 1.1, 0.45],
+  spray: [1.4, 0.2, 0.6],
+  spores: [0.1, -0.12, 0.25],
+  motes: [0.05, -0.2, 0.35],
+  stars: [0, -0.05, 0.15],
+};
+
 export function Pollen() {
+  const L = useRegion();
+  const P = L.biome.particles;
+  if (P.kind === 'none') return null;
+  return <Particles key={L.area} kind={P.kind} color={P.color} N={P.count} size={P.size} />;
+}
+
+function Particles({ kind, color, N, size }: { kind: string; color: string; N: number; size: number }) {
   const ref = useRef<THREE.Points>(null);
-  const N = 260;
+  const [windX, fall, wob] = PARTICLE_MOTION[kind] ?? PARTICLE_MOTION.pollen;
   const geo = useMemo(() => {
     const p = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) {
@@ -398,7 +441,7 @@ export function Pollen() {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(p, 3));
     return g;
-  }, []);
+  }, [N]);
   useEffect(() => () => geo.dispose(), [geo]);
   useFrame(({ camera }, dt) => {
     const pts = ref.current;
@@ -406,9 +449,10 @@ export function Pollen() {
     const a = geo.attributes.position as THREE.BufferAttribute;
     const t = uTime.value;
     for (let i = 0; i < N; i++) {
-      let x = a.getX(i) + Math.sin(t * 0.4 + i) * dt * 0.3 + dt * 0.25;
-      let z = a.getZ(i) + Math.cos(t * 0.3 + i * 1.3) * dt * 0.3;
-      let y = a.getY(i) + Math.sin(t * 0.8 + i * 0.7) * dt * 0.12;
+      let x = a.getX(i) + Math.sin(t * 0.4 + i) * dt * wob + dt * windX;
+      let z = a.getZ(i) + Math.cos(t * 0.3 + i * 1.3) * dt * wob;
+      let y = a.getY(i) + Math.sin(t * 0.8 + i * 0.7) * dt * 0.12 - dt * fall;
+      if (y > 7) y = 0.3;
       // keep particles in a box around the camera
       const dx = x - camera.position.x, dz = z - camera.position.z;
       if (dx > 30) x -= 60;
@@ -423,7 +467,7 @@ export function Pollen() {
   });
   return (
     <points ref={ref} geometry={geo} frustumCulled={false}>
-      <pointsMaterial color="#fff6c8" size={0.09} transparent opacity={0.8} depthWrite={false} sizeAttenuation />
+      <pointsMaterial color={color} size={size} transparent opacity={0.8} depthWrite={false} sizeAttenuation />
     </points>
   );
 }

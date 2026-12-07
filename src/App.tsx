@@ -14,9 +14,10 @@ import { useGame } from './store/gameStore';
 import { unlockAudio } from './audio/soundEngine';
 import { useBattle, advanceMessage } from './store/battleStore';
 import { useParty } from './store/partyStore';
+import { useFx } from './store/fxStore';
 
 if (import.meta.env.DEV) {
-  (window as unknown as { __stores: unknown }).__stores = { useGame, useBattle, useParty, advanceMessage, useWorld, useExplore, worldActions };
+  (window as unknown as { __stores: unknown }).__stores = { useGame, useBattle, useParty, advanceMessage, useWorld, useExplore, worldActions, useFx };
 }
 
 function MuteButton() {

@@ -3,13 +3,15 @@
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { groundFor } from '../terrain';
-import { MEADOW } from '../meadow';
+import { useRegion } from './regionContext';
 import type { BuildingDef, PropDef } from '../types';
 import { labelTexture } from './labels';
 
-const L = MEADOW;
-const G = groundFor(L);
-const gy = (x: number, z: number) => G.height(x, z);
+/** Ground height in the region being rendered. */
+function useGy() {
+  const G = groundFor(useRegion());
+  return (x: number, z: number) => G.height(x, z);
+}
 
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 function M(color: string, rough = 0.85, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) {
@@ -32,6 +34,7 @@ function gableGeometry(w: number, h: number, d: number) {
 function Building({ b }: { b: BuildingDef }) {
   const [w, h, d] = b.size;
   const roofH = b.kind === 'training' ? 1.6 : w * 0.38;
+  const gy = useGy();
   const y = gy(b.pos[0], b.pos[1]);
   const gable = useMemo(() => gableGeometry(w, roofH, d), [w, roofH, d]);
   useEffect(() => () => gable.dispose(), [gable]);
@@ -127,6 +130,7 @@ function Building({ b }: { b: BuildingDef }) {
 function Fence({ p }: { p: PropDef }) {
   const len = p.len ?? 4;
   const n = Math.max(2, Math.round(len / 2) + 1);
+  const gy = useGy();
   const y = gy(p.pos[0], p.pos[1]);
   return (
     <group position={[p.pos[0], y, p.pos[1]]} rotation-y={p.rot ?? 0}>
@@ -148,6 +152,7 @@ function Fence({ p }: { p: PropDef }) {
 }
 
 function Prop({ p }: { p: PropDef }) {
+  const gy = useGy();
   const y = gy(p.pos[0], p.pos[1]);
   const pos: [number, number, number] = [p.pos[0], y, p.pos[1]];
   switch (p.kind) {
@@ -374,6 +379,8 @@ function Prop({ p }: { p: PropDef }) {
 }
 
 function Bridge() {
+  const L = useRegion();
+  const gy = useGy();
   return (
     <>
       {L.bridges.map((b, i) => {
@@ -408,6 +415,7 @@ function Bridge() {
 }
 
 export function Village() {
+  const L = useRegion();
   return (
     <group>
       {L.buildings.map((b) => (

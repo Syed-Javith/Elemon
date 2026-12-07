@@ -12,8 +12,46 @@ export type RegionId =
   | 'shadowlands'
   | 'celestial-summit';
 
-/** Separate loaded spaces: the outdoor region and building interiors. */
-export type AreaId = 'meadow' | 'training';
+/**
+ * Separate loaded spaces: each region's outdoor area and building/cave interiors.
+ * Ids are registered in world/areas.ts ('meadow' and 'training' are the Verdant Meadow ones).
+ */
+export type AreaId = string;
+
+/** How a region looks and sounds. Plain data so layouts stay testable. */
+export interface BiomeDef {
+  id: string;
+  sky: { bg: string; fog: string; fogNear: number; fogFar: number; hemiSky: string; hemiGround: string; hemi: number; turbidity: number; rayleigh: number };
+  sun: { dir: [number, number, number]; color: string; intensity: number };
+  /** Vertex colours for the terrain shader. */
+  ground: { base: string; dry: string; dark: string; forest: string; path: string; pathEdge: string; shore: string; mud: string; rock: string; peak: string; rockFrom: number; peakFrom: number };
+  liquid: { kind: 'water' | 'lava' | 'ice' | 'none'; color: string; level: number; opacity: number };
+  veg: {
+    leaf: string[]; pine: string[]; trunk: string[]; rock: string[]; bush: string[]; flower: string[]; grass: string[]; tall: string[];
+    /** Multipliers on the scatter densities (1 = meadow). */
+    trees: number; rocks: number; bushes: number; flowers: number; grassAmount: number;
+    /** Chance a tree is a pine (on top of altitude rules). */
+    pineBias: number;
+    wind: number;
+    lilies?: boolean;
+  };
+  particles: { kind: 'pollen' | 'ash' | 'snow' | 'spray' | 'spores' | 'motes' | 'stars' | 'none'; color: string; count: number; size: number };
+  music: string;
+  ambience: { water: boolean };
+  /** Battle backdrop key used for battles started in this region. */
+  backdrop: string;
+  /** Footstep sound on open ground. */
+  step: 'grass' | 'hard';
+}
+
+export interface TerrainParams {
+  /** Large-scale noise amplitude (meadow 2.6). */
+  roll: number;
+  /** Height of the boundary mountains (meadow 16 + 14 noise). */
+  border: number;
+  /** Ridged noise added on top (0 = none). */
+  ridges: number;
+}
 
 export interface UnlockRequirement {
   /** Shown on the world map. */
@@ -146,8 +184,41 @@ export interface InteractableDef {
   action: string; // see world/actions.ts
 }
 
+/** A building or cave interior. Its scene, collision and NPCs are looked up by id. */
+export interface InteriorDef {
+  id: AreaId;
+  region: RegionId;
+  name: string;
+  /** Outdoor area it opens onto. */
+  parent: AreaId;
+  half: V2;
+  entry: V2;
+  entryFacing: number;
+  exitTo: V2;
+  exitFacing: number;
+  music: string;
+  /** Location discovered on entering. */
+  location?: string;
+  /** Battle backdrop for battles started inside. */
+  backdrop: string;
+  /** Camera height limit inside. */
+  ceiling: number;
+}
+
 export interface RegionLayout {
   region: RegionId;
+  /** The outdoor area id this layout is loaded as. */
+  area: AreaId;
+  name: string;
+  icon: string;
+  biome: BiomeDef;
+  terrain?: Partial<TerrainParams>;
+  /** Centre of the main settlement (bush ring, map focus). */
+  settlement: V2;
+  /** Extra solid boxes (e.g. a road leaving the region). */
+  blockers?: { pos: V2; half: V2; rot: number }[];
+  /** Where you arrive when travelling here from another region, and which way you face. */
+  arrivals: Record<string, { pos: V2; facing: number }>;
   size: number; // half-extent of the walkable square
   spawn: V2;
   spawnFacing: number;

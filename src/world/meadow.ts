@@ -1,11 +1,25 @@
 // Verdant Meadow: layout, locations, habitats (spawn tables), NPCs, buildings and props.
 // Coordinates are metres on the ground plane: +x east, -z north. Brookhollow Village sits near the centre-south.
-import type { RegionLayout } from './types';
+import { MEADOW_BIOME } from './biomes';
+import type { InteriorDef, RegionLayout } from './types';
 
 const VILLAGER = { skin: '#f1c7a1', pants: '#4a5468' };
 
 export const MEADOW: RegionLayout = {
   region: 'verdant-meadow',
+  area: 'meadow',
+  name: 'Verdant Meadow',
+  icon: '🌿',
+  biome: MEADOW_BIOME,
+  settlement: [0, 22],
+  // the arena gate leads out of the region: block the road south of it
+  blockers: [{ pos: [0, 49], half: [6, 0.5], rot: 0 }],
+  arrivals: {
+    default: { pos: [0, 17], facing: Math.PI },
+    'ember-highlands': { pos: [84, -25], facing: -Math.PI / 2 - 0.3 },
+    'thunderstorm-coast': { pos: [-60, 16], facing: Math.PI / 2 },
+    'ancient-wildwood': { pos: [-66, -58], facing: Math.PI / 2 },
+  },
   size: 94,
   spawn: [0, 17],
   spawnFacing: Math.PI,
@@ -266,3 +280,19 @@ export const MEADOW: RegionLayout = {
 
 /** Training Center interior: hall half-extents and where you appear on entering. */
 export const TRAINING_HALL = { halfX: 14, halfZ: 11.5, entry: [0, 4.5] as [number, number], exitTo: [9.2, 6] as [number, number] };
+
+export const TRAINING_INTERIOR: InteriorDef = {
+  id: 'training',
+  region: 'verdant-meadow',
+  name: 'Training Center',
+  parent: 'meadow',
+  half: [TRAINING_HALL.halfX, TRAINING_HALL.halfZ],
+  entry: TRAINING_HALL.entry,
+  entryFacing: Math.PI,
+  exitTo: TRAINING_HALL.exitTo,
+  exitFacing: -Math.PI / 2,
+  music: 'training',
+  location: 'training-center',
+  backdrop: 'training',
+  ceiling: 6.2,
+};

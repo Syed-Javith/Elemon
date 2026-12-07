@@ -16,7 +16,7 @@ import { Fireworks } from './Fireworks';
 import { CENTER_POS, ENEMY_POS, PLAYER_POS } from './positions';
 import { Terrain } from './Terrain';
 import { VFXManager } from './VFXManager';
-import { Atmos, MeadowBackdrop, TrainingBackdrop } from '../world/scene/FieldBackdrop';
+import { Atmos, BattleBackdrop } from '../world/scene/FieldBackdrop';
 import { WorldScene } from '../world/scene/WorldScene';
 
 const FRONT = new THREE.Vector3(0, 0, 10);
@@ -139,7 +139,7 @@ function StadiumStage() {
   );
 }
 
-type Stage = 'stadium' | 'meadow' | 'training' | 'world';
+type Stage = string; // 'stadium' | 'world' | a battle backdrop key
 
 export function ArenaScene() {
   const bloom = useRef<{ intensity: number } | null>(null);
@@ -155,8 +155,7 @@ export function ArenaScene() {
       className="arena-canvas"
     >
       {stage === 'stadium' && <StadiumStage />}
-      {stage === 'meadow' && <MeadowBackdrop />}
-      {stage === 'training' && <TrainingBackdrop />}
+      {stage !== 'stadium' && stage !== 'world' && <BattleBackdrop id={stage} />}
 
       <Suspense fallback={null}>
         {stage === 'world' ? (

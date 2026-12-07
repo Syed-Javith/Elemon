@@ -90,16 +90,22 @@ export function makeGround(L: RegionLayout): Ground {
     return w * (0.75 + 0.5 * fbm(x * 0.05 + 7, z * 0.05 - 3, 2));
   };
   const halfW = L.river.width / 2;
+  const T = { roll: 2.6, border: 16, ridges: 0, ...L.terrain };
 
   const height = (x: number, z: number) => {
-    let h = (fbm(x * 0.022, z * 0.022) - 0.5) * 2.6 + (fbm(x * 0.09 + 11, z * 0.09 + 5, 2) - 0.5) * 0.5;
+    let h = (fbm(x * 0.022, z * 0.022) - 0.5) * T.roll + (fbm(x * 0.09 + 11, z * 0.09 + 5, 2) - 0.5) * 0.5;
+    if (T.ridges > 0) {
+      // sharp ridged noise for volcanic / mountain regions
+      const rn = 1 - Math.abs(fbm(x * 0.035 + 31, z * 0.035 - 17, 3) * 2 - 1);
+      h += rn * rn * T.ridges;
+    }
     for (const hl of L.hills) {
       const d = Math.hypot(x - hl.center[0], z - hl.center[1]) / hl.radius;
       if (d < 1) h += hl.height * (0.5 + 0.5 * Math.cos(Math.PI * d)) * (0.85 + 0.3 * fbm(x * 0.15, z * 0.15, 2));
     }
     // boundary mountains
     const e = Math.max(Math.abs(x), Math.abs(z));
-    h += smooth(L.size - 10, L.size + 14, e) * (16 + fbm(x * 0.06, z * 0.06, 3) * 14);
+    h += smooth(L.size - 10, L.size + 14, e) * (T.border + fbm(x * 0.06, z * 0.06, 3) * 14);
     // flatten clearings (village etc.) toward a gentle plateau
     const cw = clearing(x, z);
     if (cw > 0) h = h + (0.25 - h) * cw;
@@ -124,8 +130,9 @@ export function makeGround(L: RegionLayout): Ground {
   return { height, path, river, water, onBridge, forest, clearing };
 }
 
-let cache: { layout: RegionLayout; ground: Ground } | null = null;
+const cache = new WeakMap<RegionLayout, Ground>();
 export function groundFor(L: RegionLayout): Ground {
-  if (cache?.layout !== L) cache = { layout: L, ground: makeGround(L) };
-  return cache.ground;
+  let g = cache.get(L);
+  if (!g) cache.set(L, (g = makeGround(L)));
+  return g;
 }

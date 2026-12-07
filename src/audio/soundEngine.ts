@@ -182,6 +182,19 @@ const typeVoice: Record<TypeId, () => void> = {
     noise({ dur: 0.9, freq: 400, to: 1200, vol: 0.18 });
   },
   fighting: () => noise({ dur: 0.15, freq: 600, to: 200, vol: 0.35, type: 'lowpass' }),
+  ice: () => {
+    // glassy chimes over a cold hiss
+    for (let i = 0; i < 4; i++) tone({ type: 'triangle', freq: 1800 + i * 420, to: 2600 + i * 300, dur: 0.22, vol: 0.08, delay: i * 0.05 });
+    noise({ dur: 0.5, freq: 6000, to: 3000, q: 1.5, vol: 0.12, type: 'highpass' });
+  },
+  dark: () => {
+    tone({ type: 'sawtooth', freq: 90, to: 55, dur: 0.6, vol: 0.18, fm: { ratio: 0.51, depth: 40 } });
+    noise({ dur: 0.35, freq: 300, to: 120, q: 2, vol: 0.2, type: 'lowpass' });
+  },
+  psychic: () => {
+    tone({ type: 'sine', freq: 520, to: 780, dur: 0.7, vol: 0.14, fm: { ratio: 2.01, depth: 120 } });
+    tone({ type: 'sine', freq: 780, to: 1040, dur: 0.6, vol: 0.08, delay: 0.08 });
+  },
 };
 
 export const sfx = {

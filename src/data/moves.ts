@@ -75,6 +75,22 @@ export const MOVES: Record<string, MoveDef> = Object.fromEntries(
     // Fighting
     m({ id: 'palm-strike', name: 'Palm Strike', type: 'fighting', category: 'physical', power: 60, accuracy: 100, pp: 20, priority: 0, desc: 'A focused palm blow.' }),
     m({ id: 'rising-knee', name: 'Rising Knee', type: 'fighting', category: 'physical', power: 100, accuracy: 90, pp: 10, priority: 0, desc: 'A soaring knee strike.' }),
+    // Ice
+    m({ id: 'frost-nip', name: 'Frost Nip', type: 'ice', category: 'physical', power: 45, accuracy: 100, pp: 30, priority: 0, effect: { kind: 'stat', target: 'foe', stat: 'spe', stages: -1, chance: 20 }, desc: 'A chilling bite. May lower Speed.' }),
+    m({ id: 'shard-volley', name: 'Shard Volley', type: 'ice', category: 'special', power: 70, accuracy: 100, pp: 15, priority: 0, highCrit: true, desc: 'Razor ice shards. High crit ratio.' }),
+    m({ id: 'glacier-crash', name: 'Glacier Crash', type: 'ice', category: 'physical', power: 95, accuracy: 90, pp: 10, priority: 0, desc: 'Brings down a slab of glacier.' }),
+    m({ id: 'whiteout', name: 'Whiteout', type: 'ice', category: 'special', power: 110, accuracy: 80, pp: 5, priority: 0, effect: { kind: 'stat', target: 'foe', stat: 'spe', stages: -1, chance: 30 }, desc: 'A howling blizzard. May lower Speed.' }),
+    m({ id: 'hoarfrost', name: 'Hoarfrost', type: 'ice', category: 'status', power: 0, accuracy: 90, pp: 20, priority: 0, effect: { kind: 'stat', target: 'foe', stat: 'spe', stages: -2, chance: 100 }, desc: "Coats the foe in frost. Sharply lowers Speed." }),
+    // Dark
+    m({ id: 'night-ambush', name: 'Night Ambush', type: 'dark', category: 'physical', power: 40, accuracy: 100, pp: 30, priority: 1, desc: 'Strikes from the shadows. Always first.' }),
+    m({ id: 'umbral-claw', name: 'Umbral Claw', type: 'dark', category: 'physical', power: 75, accuracy: 100, pp: 15, priority: 0, highCrit: true, desc: 'Claws of living shadow. High crit ratio.' }),
+    m({ id: 'void-orb', name: 'Void Orb', type: 'dark', category: 'special', power: 85, accuracy: 100, pp: 10, priority: 0, effect: { kind: 'stat', target: 'foe', stat: 'spd', stages: -1, chance: 20 }, desc: 'A sphere of nothing. May lower Sp. Def.' }),
+    m({ id: 'dread-glare', name: 'Dread Glare', type: 'dark', category: 'status', power: 0, accuracy: 100, pp: 20, priority: 0, effect: { kind: 'stat', target: 'foe', stat: 'spa', stages: -2, chance: 100 }, desc: "Sharply lowers the foe's Sp. Atk." }),
+    // Psychic
+    m({ id: 'mind-pulse', name: 'Mind Pulse', type: 'psychic', category: 'special', power: 50, accuracy: 100, pp: 25, priority: 0, desc: 'A ripple of thought.' }),
+    m({ id: 'psi-lance', name: 'Psi Lance', type: 'psychic', category: 'special', power: 90, accuracy: 100, pp: 10, priority: 0, effect: { kind: 'stat', target: 'foe', stat: 'spd', stages: -1, chance: 10 }, desc: 'A spear of focused will. May lower Sp. Def.' }),
+    m({ id: 'astral-crush', name: 'Astral Crush', type: 'psychic', category: 'physical', power: 85, accuracy: 95, pp: 10, priority: 0, desc: 'Slams the foe with telekinetic force.' }),
+    m({ id: 'focus-trance', name: 'Focus Trance', type: 'psychic', category: 'status', power: 0, accuracy: 100, pp: 20, priority: 0, effect: { kind: 'stat', target: 'self', stat: 'spa', stages: 2, chance: 100 }, desc: 'Sharply raises Sp. Atk.' }),
   ].map((mv) => [mv.id, mv]),
 );
 

@@ -117,3 +117,14 @@ export function TrainingBackdrop() {
     </group>
   );
 }
+
+/** Battle backdrops by key (world/biomes.ts `backdrop`, interiors' `backdrop`). New regions register theirs here. */
+export const BACKDROPS: Record<string, () => React.JSX.Element> = {
+  meadow: MeadowBackdrop,
+  training: TrainingBackdrop,
+};
+
+export function BattleBackdrop({ id }: { id: string }) {
+  const B = BACKDROPS[id] ?? MeadowBackdrop;
+  return <B key={id} />;
+}

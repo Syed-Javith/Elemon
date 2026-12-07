@@ -29,7 +29,8 @@ import { DUMMY_HP_MULT, type BattleStats } from '../world/training';
 export type Phase = 'idle' | 'intro' | 'select' | 'busy' | 'learn' | 'evolve' | 'won' | 'lost' | 'fled';
 
 /** Where the fight is staged. */
-export type Backdrop = 'stadium' | 'meadow' | 'training';
+/** 'stadium' (gauntlet), 'training', or a biome backdrop key from world/biomes.ts such as 'meadow'. */
+export type Backdrop = string;
 /** normal: your partner, XP and HP persist. sim: rented creature, nothing persists. dummy: target practice. */
 export type BattleMode = 'normal' | 'sim' | 'dummy';
 

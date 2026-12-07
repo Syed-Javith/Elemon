@@ -17,7 +17,11 @@ export type VfxKind =
   | 'buff'
   | 'debuff'
   | 'statusCloud'
-  | 'heal';
+  | 'heal'
+  | 'iceShards'
+  | 'voidOrb'
+  | 'shadowClaw'
+  | 'psyRings';
 
 export interface VfxRequest {
   id: number;
