@@ -30,7 +30,7 @@ function badEdgeFraction(index: Uint32Array) {
 }
 // Meshing is long and synchronous. Let the event loop run between steps so vitest's
 // worker RPC replies are processed (otherwise: "Timeout calling onTaskUpdate" on slow machines).
-const yieldLoop = () => new Promise<void>((r) => setImmediate(r));
+const yieldLoop = () => new Promise<void>((r) => setTimeout(r, 0));
 beforeEach(yieldLoop);
 afterEach(yieldLoop);
 

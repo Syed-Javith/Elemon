@@ -20,6 +20,32 @@ function Frame({ id }: { id: string }) {
   return null;
 }
 
+/** Dev hook: step frames by hand and orbit to a named view (rAF stops while the page is hidden). */
+function Stepper({ id }: { id: string }) {
+  const { advance, camera, controls } = useThree() as unknown as { advance: (t: number) => void; camera: THREE.PerspectiveCamera; controls: { target: THREE.Vector3; update(): void } | null };
+  useEffect(() => {
+    const w = window as unknown as { __step: (n: number, ms?: number) => void; __view: (yawDeg: number, dist?: number, lift?: number) => void };
+    w.__step = (n, ms = 33) => {
+      for (let i = 0; i < n; i++) {
+        const until = performance.now() + ms;
+        while (performance.now() < until) {
+          /* busy-wait so each frame sees a real delta */
+        }
+        advance(performance.now());
+      }
+    };
+    // yaw 0 = looking at the face (+Z), 90 = the creature's left side
+    w.__view = (yawDeg, dist = 1, lift = 0.15) => {
+      const h = speciesHeight(id);
+      const r = (1.9 * h + 0.9) * dist, a = (yawDeg * Math.PI) / 180;
+      camera.position.set(Math.sin(a) * r, h * (0.55 + lift), Math.cos(a) * r);
+      controls?.target.set(0, h * 0.5, 0);
+      controls?.update();
+    };
+  }, [advance, camera, controls, id]);
+  return null;
+}
+
 function Clock() {
   useFrame((_, dt) => {
     gameClock.t += Math.min(dt, 0.1);
@@ -52,6 +78,7 @@ export default function SculptViewer({ initial }: { initial: string }) {
         <CreatureActor key={id} speciesId={id} position={ORIGIN} side="player" />
         <OrbitControls makeDefault target={[0, 0.6, 0]} />
         <Frame id={id} />
+        {import.meta.env.DEV && <Stepper id={id} />}
       </Canvas>
       <div style={{ position: 'absolute', top: 8, left: 8, display: 'flex', flexWrap: 'wrap', gap: 4, maxWidth: 520 }}>
         {ids.map((s) => (
