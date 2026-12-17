@@ -18,6 +18,8 @@ import { Terrain } from './Terrain';
 import { VFXManager } from './VFXManager';
 import { Atmos, BattleBackdrop } from '../world/scene/FieldBackdrop';
 import { WorldScene } from '../world/scene/WorldScene';
+import { DUSK, seasonal } from '../season'; // season: winter colours below
+import { SeasonSky, StageDecorations } from '../season/Decorations'; // season
 
 const FRONT = new THREE.Vector3(0, 0, 10);
 
@@ -111,13 +113,15 @@ function BloomDriver({ bloomRef }: { bloomRef: React.RefObject<{ intensity: numb
 function StadiumStage() {
   return (
     <>
-    <Atmos bg="#9cc6ec" fog="#c4dcef" near={38} far={120} />
-    <Sky distance={450} sunPosition={[60, 38, 30]} turbidity={5} rayleigh={1.1} mieCoefficient={0.004} mieDirectionalG={0.85} />
-    <hemisphereLight args={['#d6ecff', '#4a6a35', 0.55]} />
+    <Atmos bg={seasonal('#9cc6ec', '#b4cbe4', DUSK)} fog={seasonal('#c4dcef', '#d0dcea', DUSK)} near={38} far={120} />
+    <SeasonSky> {/* season */}
+      <Sky distance={450} sunPosition={[60, 38, 30]} turbidity={5} rayleigh={1.1} mieCoefficient={0.004} mieDirectionalG={0.85} />
+    </SeasonSky>
+    <hemisphereLight args={['#d6ecff', seasonal('#4a6a35', '#7f93ad'), seasonal(0.55, 0.45, 0.3)]} />
     <directionalLight
       position={[10, 16, 7]}
-      intensity={2.6}
-      color="#fff4e0"
+      intensity={seasonal(2.6, 1.8, 1.4)}
+      color={seasonal('#fff4e0', '#ffdcb4', '#ffb98c')}
       castShadow
       shadow-mapSize={[2048, 2048]}
       shadow-camera-left={-14}
@@ -132,7 +136,7 @@ function StadiumStage() {
     <Environment resolution={128} frames={1}>
       <Lightformer intensity={1.6} color="#cfe6ff" position={[0, 8, 0]} rotation-x={Math.PI / 2} scale={[20, 20, 1]} />
       <Lightformer intensity={1.2} color="#ffe2b8" position={[10, 3, 5]} rotation-y={-Math.PI / 2} scale={[10, 4, 1]} />
-      <Lightformer intensity={0.6} color="#7fae5c" position={[0, -4, 0]} rotation-x={-Math.PI / 2} scale={[20, 20, 1]} />
+      <Lightformer intensity={0.6} color={seasonal('#7fae5c', '#9fb0c8')} position={[0, -4, 0]} rotation-x={-Math.PI / 2} scale={[20, 20, 1]} />
       <Lightformer intensity={0.8} color="#b8d4ff" position={[-10, 3, -5]} rotation-y={Math.PI / 2} scale={[10, 4, 1]} />
     </Environment>
     </>
@@ -163,6 +167,7 @@ export function ArenaScene() {
         ) : (
           <>
             {stage === 'stadium' && <Terrain />}
+            <StageDecorations stage={stage} screen={screen} /> {/* season */}
             <SceneContent />
             <VFXManager />
             <EvolutionCutscene />

@@ -1,0 +1,6 @@
+.season-ribbon {
+  display: inline-block; margin: 14px 0 6px; padding: 9px 34px;
+  background: linear-gradient(180deg, #d83344, #a81828); color: #fff8ea;
+  font-weight: 900; font-size: clamp(15px, 2vw, 22px); letter-spacing: 0.12em; white-space: nowrap;
+  clip-path: polygon(0 0, 100% 0, calc(100% - 13px) 50%, 100% 100%, 0 100%, 13px 50%);
+}

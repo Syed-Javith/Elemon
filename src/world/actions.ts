@@ -11,6 +11,7 @@ import { useParty } from '../store/partyStore';
 import { useWorld } from '../store/worldStore';
 import { areaName, backdropFor, findLocation, findNpc, INTERIORS, interiorOf, layoutFor, regionLayout } from './areas';
 import { scriptFor, TEXTS } from './dialogue';
+import { useGifts } from '../season/gifts'; // season
 import { EncounterDirector, type WildSpawn } from './encounters';
 import { canTravel, regionPlayable, requirementChecks, type ProgressView } from './progress';
 import { getRegion } from './regions';
@@ -179,6 +180,15 @@ export function runAction(action: string) {
     case 'travel':
       travelToRegion(arg as RegionId);
       break;
+    case 'gift': {
+      // season
+      const n = useGifts.getState().open(arg);
+      if (n) {
+        sound.sfx.learn();
+        notify({ kind: 'reward', title: 'You opened a present!', text: `+${n} Super Tonic${n > 1 ? 's' : ''}` });
+      }
+      break;
+    }
     case 'open':
       ex.openPanel(arg as 'map' | 'quests' | 'sim' | 'dummy' | 'challenges');
       sound.sfx.select();

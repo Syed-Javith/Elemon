@@ -16,6 +16,7 @@ All creatures, moves, characters and music are **original**.
 - [The cast](#the-cast)
 - [Project structure](#project-structure)
 - [Architecture](#architecture)
+- [Seasonal theme](#seasonal-theme)
 - [Custom 3D models](#custom-3d-models)
 - [Debug mode](#debug-mode)
 - [Testing](#testing)
@@ -352,6 +353,19 @@ elemon-arena-3d/
 - **The world reuses the battle system.** World battles go through `startEncounter({ stage, source: 'world', backdrop, mode, onFinish })`. `backdrop` picks the surroundings: the stadium, the training ring, or a biome's field (`BACKDROPS` in `FieldBackdrop.tsx`). `mode` is `normal`, `sim` (rental creature, nothing saved) or `dummy` (target practice). `onFinish` receives the battle stats, which challenges and quests use. Gauntlet battles call the same function with `source: 'gauntlet'`, so the gauntlet and Champion are unchanged.
 - **World config is separate from rendering.** Everything under `src/world/` except `scene/` is plain TypeScript data and logic, covered by `tests/world.test.ts` and `tests/regions.test.ts`. Only the current area is mounted (a region's outdoor layout or an interior), and leaving one disposes its geometry and materials.
 - **Regions plug in as data.** A region is a `RegionLayout` (terrain features, settlement, NPCs, habitats, interactables, arrival points) plus a `BiomeDef` (sky, light, terrain colours, liquid, vegetation palettes and densities, particles, music, battle backdrop). `areas.ts` registers layouts and interiors; the scene, collision, encounters, map, quests and battles all look the current area up there. Region gates (`exit:<region>`) check `progress.ts`: level, beaten trainers, finished quests and cleared regions (a region is cleared when every outdoor trainer in it is beaten). Saves from earlier versions migrate automatically. Repeated objects (trees, rocks, bushes, flowers, grass) are instanced. Wind and water are small `onBeforeCompile` shader tweaks, with no extra post-processing.
+
+---
+
+## Seasonal theme
+
+A Christmas and New Year theme sits on top of the normal game: snow, lights, a village tree, six presents holding Super Tonics, winter hats and music. It shows Christmas until 26 December and a New Year evening with fireworks from the 27th.
+
+**To turn it off:** set `SEASON` to `'off'` in `src/season/config.ts`, commit and deploy. The normal game comes back exactly as it was. It never switches off by itself.
+
+- Preview either state without changing anything: `?season=off`, `?season=christmas` or `?season=newyear`.
+- Saves are not affected. Opened presents are remembered under their own key (`elemon-season-2026`), and Tonics already collected are kept.
+- To bring it back next year, set `SEASON` to `'christmas'` and change `SEASON_ID` so presents can be opened again.
+- To remove the code as well, delete `src/season/` and `src/tests/season.test.ts`, then the hook lines marked `season` (or revert the commit that added the theme).
 
 ---
 

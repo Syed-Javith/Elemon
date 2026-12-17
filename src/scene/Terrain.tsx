@@ -3,6 +3,10 @@ import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { TYPE_COLORS, TYPE_IDS } from '../data/types';
 import { ENEMY_POS, PLAYER_POS } from './positions';
+import { season, seasonal } from '../season'; // season: winter colours below
+import { snowRef } from '../season/snow'; // season
+
+const FROST = new THREE.Color('#9fb6c2'); // season
 
 const rand = (() => {
   let s = 1337;
@@ -24,7 +28,7 @@ function Grass({ count = 7000 }: { count?: number }) {
     return g;
   }, []);
   const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({ color: '#5fae45', side: THREE.DoubleSide, roughness: 0.9 });
+    const m = new THREE.MeshStandardMaterial({ color: seasonal('#5fae45', '#ffffff'), side: THREE.DoubleSide, roughness: 0.9 });
     m.onBeforeCompile = (shader) => {
       shader.uniforms.uTime = uniforms.uTime;
       shader.vertexShader = shader.vertexShader
@@ -59,6 +63,7 @@ function Grass({ count = 7000 }: { count?: number }) {
       m.compose(pos, q, new THREE.Vector3(sc, sc * (0.8 + rand() * 0.6), sc));
       mesh.setMatrixAt(i, m);
       color.setHSL(0.27 + rand() * 0.06, 0.5 + rand() * 0.2, 0.32 + rand() * 0.15);
+      if (season) color.lerp(FROST, 0.86);
       mesh.setColorAt(i, color);
     }
     mesh.instanceMatrix.needsUpdate = true;
@@ -280,18 +285,18 @@ function Scenery() {
           </mesh>
           <mesh position={[0, 1.8, 0]} castShadow>
             <coneGeometry args={[0.9, 1.8, 8]} />
-            <meshStandardMaterial color={new THREE.Color().setHSL(t.hue, 0.45, 0.3)} roughness={0.85} />
+            <meshStandardMaterial ref={snowRef} color={new THREE.Color().setHSL(t.hue, 0.45, 0.3)} roughness={0.85} />
           </mesh>
           <mesh position={[0, 2.6, 0]} castShadow>
             <coneGeometry args={[0.65, 1.3, 8]} />
-            <meshStandardMaterial color={new THREE.Color().setHSL(t.hue, 0.45, 0.36)} roughness={0.85} />
+            <meshStandardMaterial ref={snowRef} color={new THREE.Color().setHSL(t.hue, 0.45, 0.36)} roughness={0.85} />
           </mesh>
         </group>
       ))}
       {rocks.map((r, i) => (
         <mesh key={i} position={[r.x, r.s * 0.3, r.z]} rotation={[0, r.ry, 0]} scale={[r.s, r.s * 0.7, r.s]} castShadow receiveShadow>
           <dodecahedronGeometry args={[1, 0]} />
-          <meshStandardMaterial color="#8a8578" roughness={0.95} />
+          <meshStandardMaterial ref={snowRef} color="#8a8578" roughness={0.95} />
         </mesh>
       ))}
     </group>
@@ -304,16 +309,16 @@ export function Terrain() {
       {/* ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[90, 64]} />
-        <meshStandardMaterial color="#4f8f3a" roughness={1} />
+        <meshStandardMaterial color={seasonal('#4f8f3a', '#b4c5da')} roughness={1} />
       </mesh>
       {/* battlefield */}
       <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[15, 10]} />
-        <meshStandardMaterial color="#c9b27f" roughness={0.95} />
+        <meshStandardMaterial color={seasonal('#c9b27f', '#9d958c')} roughness={0.95} />
       </mesh>
       <mesh position={[0, 0.003, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <circleGeometry args={[16.2, 96]} />
-        <meshStandardMaterial color="#5c9c43" roughness={1} />
+        <meshStandardMaterial color={seasonal('#5c9c43', '#bccbdf')} roughness={1} />
       </mesh>
       <FieldLines />
       <Platform position={PLAYER_POS} color="#3d8bff" />

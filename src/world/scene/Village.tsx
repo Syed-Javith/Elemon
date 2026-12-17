@@ -6,6 +6,7 @@ import { groundFor } from '../terrain';
 import { useRegion } from './regionContext';
 import type { BuildingDef, PropDef } from '../types';
 import { labelTexture } from './labels';
+import { snowCapped } from '../../season/snow'; // season
 
 /** Ground height in the region being rendered. */
 function useGy() {
@@ -17,7 +18,11 @@ const matCache = new Map<string, THREE.MeshStandardMaterial>();
 function M(color: string, rough = 0.85, extra: Partial<THREE.MeshStandardMaterialParameters> = {}) {
   const k = `${color}|${rough}|${JSON.stringify(extra)}`;
   let m = matCache.get(k);
-  if (!m) matCache.set(k, (m = new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra })));
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
+    if (!extra.emissive) snowCapped(m); // season
+    matCache.set(k, m);
+  }
   return m;
 }
 const WOOD = '#8a6440', DARK_WOOD = '#5a3e28', STONE = '#a8a49a', WINDOW = '#9ad0f0';

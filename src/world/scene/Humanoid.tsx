@@ -35,6 +35,11 @@ const geo = {
   wideBrim: new THREE.CylinderGeometry(0.34, 0.34, 0.025, 24),
   wideTop: new THREE.CylinderGeometry(0.15, 0.17, 0.16, 18),
   coat: new THREE.CylinderGeometry(0.235, 0.29, 0.62, 16, 1, true),
+  // season: pointed winter hat with a fluffy brim
+  winterCone: new THREE.ConeGeometry(0.175, 0.34, 18).translate(0, 0.17, 0),
+  winterTip: new THREE.ConeGeometry(0.075, 0.2, 12).translate(0, 0.1, 0),
+  winterBrim: new THREE.TorusGeometry(0.168, 0.042, 10, 24).rotateX(Math.PI / 2),
+  winterPom: new THREE.SphereGeometry(0.055, 12, 10),
   bag: new THREE.BoxGeometry(0.28, 0.32, 0.14),
 };
 const eyeMat = new THREE.MeshStandardMaterial({ color: '#1a1410', roughness: 0.3 });
@@ -113,6 +118,16 @@ function HumanoidImpl({ look, motion }: { look: NpcLook; motion: React.RefObject
             <group position={[0, 0.1, 0]}>
               <mesh geometry={geo.wideBrim} material={hat} castShadow />
               <mesh geometry={geo.wideTop} material={hat} position={[0, 0.08, 0]} castShadow />
+            </group>
+          )}
+          {hat && look.hat?.kind === 'winter' && (
+            <group position={[0, 0.07, -0.015]} rotation-x={-0.16}>
+              <mesh geometry={geo.winterBrim} material={mat('#f2f4f8', 0.95)} castShadow />
+              <mesh geometry={geo.winterCone} material={hat} castShadow />
+              <group position={[0, 0.23, -0.005]} rotation={[-0.95, 0, 0.35]}>
+                <mesh geometry={geo.winterTip} material={hat} castShadow />
+                <mesh geometry={geo.winterPom} material={mat('#f2f4f8', 0.95)} position={[0, 0.2, 0]} castShadow />
+              </group>
             </group>
           )}
           {hat && look.hat?.kind === 'beanie' && <mesh geometry={geo.capTop} material={hat} position={[0, 0.04, 0]} scale={[1.02, 1.15, 1.02]} castShadow />}

@@ -15,8 +15,11 @@ import { interiorOf, layoutFor, npcsIn } from '../areas';
 import { groundFor } from '../terrain';
 import type { AreaId } from '../types';
 import { Humanoid, PLAYER_LOOK, type Motion } from './Humanoid';
+import { seasonalLook } from '../../season'; // season
+import { giftOpened } from '../../season/gifts'; // season
 import { interact, keys, npcLive, orbit, player, teleport } from './runtime';
 
+const LOOK = seasonalLook(PLAYER_LOOK); // season
 const RADIUS = 0.38;
 const WALK = 4.3, RUN = 7.6, ACCEL = 11, DECEL = 14;
 
@@ -233,7 +236,7 @@ export function Player({ area }: { area: AreaId }) {
     let best: { d: number; label: string; run: () => void; id: string } | null = null;
     const here = layoutFor(area);
     for (const it of here.interactables) {
-      if (it.area !== area) continue;
+      if (it.area !== area || giftOpened(it.id)) continue; // season
       const d = Math.hypot(it.pos[0] - player.x, it.pos[1] - player.z);
       if (d < it.radius && (!best || d < best.d)) best = { d, label: it.label, run: () => runAction(it.action), id: it.id };
     }
@@ -277,7 +280,7 @@ export function Player({ area }: { area: AreaId }) {
   return (
     <>
       <group ref={group}>
-        <Humanoid look={PLAYER_LOOK} motion={motion} />
+        <Humanoid look={LOOK} motion={motion} />
       </group>
       {mon && <CreatureActor speciesId={mon.speciesId} position={partnerPos} lookAt={partnerLook} side="player" />}
     </>

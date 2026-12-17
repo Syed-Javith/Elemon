@@ -1,9 +1,10 @@
 // Registry of every loadable area: each region's outdoor layout and the interiors that open off it.
 // Everything that used to import MEADOW directly asks here, so new regions plug in by being listed.
+import { seasonalLayout } from '../season'; // season
 import { MEADOW, TRAINING_INTERIOR } from './meadow';
 import type { AreaId, InteriorDef, LocationDef, NpcDef, RegionId, RegionLayout } from './types';
 
-export const LAYOUTS: RegionLayout[] = [MEADOW];
+export const LAYOUTS: RegionLayout[] = [MEADOW].map((l) => seasonalLayout(l)); // season
 export const INTERIORS: InteriorDef[] = [TRAINING_INTERIOR];
 
 const byArea = new Map<AreaId, RegionLayout>(LAYOUTS.map((l) => [l.area, l]));
@@ -22,8 +23,8 @@ export function layoutFor(area: AreaId): RegionLayout {
   const o = byArea.get(area);
   if (o) return o;
   const i = interiors.get(area);
-  if (i) return byRegion.get(i.region) ?? MEADOW;
-  return MEADOW;
+  if (i) return byRegion.get(i.region) ?? LAYOUTS[0];
+  return LAYOUTS[0];
 }
 
 export function regionOfArea(area: AreaId): RegionId {

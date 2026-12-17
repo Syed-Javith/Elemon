@@ -7,6 +7,8 @@ import { fbm, groundFor } from '../terrain';
 import { scatterCached, type SmallInst } from '../scatter';
 import type { BiomeDef, RegionLayout, V2 } from '../types';
 import { useRegion } from './regionContext';
+import { seasonal } from '../../season'; // season
+import { iceMaterial, snowCapped } from '../../season/snow'; // season
 
 /** Shared shader clock for wind and water. */
 export const uTime = { value: 0 };
@@ -159,6 +161,7 @@ function waterMaterial(flow: number, liquid: BiomeDef['liquid'] = { kind: 'water
 /** Liquid surface materials by kind; new liquids (lava, ice) are added here. */
 export const LIQUIDS: Record<string, (flow: number, liquid: BiomeDef['liquid']) => THREE.Material> = {
   water: waterMaterial,
+  ice: iceMaterial, // season
 };
 
 export function MeadowWater() {
@@ -167,7 +170,8 @@ export function MeadowWater() {
   const make = LIQUIDS[liquid.kind] ?? waterMaterial;
   const river = useMemo(() => (L.river.points.length > 1 ? ribbon(L.river.points, L.river.width + 2.6, liquid.level) : null), [L, liquid.level]);
   const riverMat = useMemo(() => make(1, liquid), [make, liquid]);
-  const pondMat = useMemo(() => make(0, liquid), [make, liquid]);
+  const pond = L.biome.pond ?? liquid; // season
+  const pondMat = useMemo(() => (LIQUIDS[pond.kind] ?? waterMaterial)(0, pond), [pond]);
   const pondGeo = useMemo(() => new THREE.CircleGeometry(1, 40).rotateX(-Math.PI / 2), []);
   useEffect(() => () => (river?.dispose(), riverMat.dispose(), pondMat.dispose(), pondGeo.dispose()), [river, riverMat, pondMat, pondGeo]);
   if (liquid.kind === 'none') return null;
@@ -324,8 +328,8 @@ function Trees({ L }: { L: RegionLayout }) {
   const mats = useMemo(
     () => ({
       trunk: new THREE.MeshStandardMaterial({ roughness: 0.9 }),
-      leaf: windy(new THREE.MeshStandardMaterial({ roughness: 0.8, flatShading: true }), 0.12 * W, 2),
-      pine: windy(new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), 0.08 * W, 2),
+      leaf: snowCapped(windy(new THREE.MeshStandardMaterial({ roughness: 0.8, flatShading: true }), 0.12 * W, 2)), // season
+      pine: snowCapped(windy(new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), 0.08 * W, 2)), // season
     }),
     [W],
   );
@@ -351,7 +355,7 @@ function Rocks({ L }: { L: RegionLayout }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useInstances(ref, sc.rocks, PAL.rock, 0.15, [1.1, 0.7, 0.95], 0.5);
   const geo = useMemo(() => new THREE.DodecahedronGeometry(0.8, 0), []);
-  const mat = useMemo(() => new THREE.MeshStandardMaterial({ roughness: 0.92, flatShading: true }), []);
+  const mat = useMemo(() => snowCapped(new THREE.MeshStandardMaterial({ roughness: 0.92, flatShading: true })), []); // season
   useEffect(() => () => (geo.dispose(), mat.dispose()), [geo, mat]);
   return <instancedMesh ref={ref} args={[geo, mat, sc.rocks.length]} castShadow receiveShadow />;
 }
@@ -363,7 +367,7 @@ function Bushes({ L }: { L: RegionLayout }) {
   const ref = useRef<THREE.InstancedMesh>(null);
   useInstances(ref, sc.bushes, PAL.bush, 0.45, [1.2, 0.85, 1.1]);
   const geo = useMemo(() => new THREE.IcosahedronGeometry(0.8, 1), []);
-  const mat = useMemo(() => windy(new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), 0.05 * W, 0.8), [W]);
+  const mat = useMemo(() => snowCapped(windy(new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true }), 0.05 * W, 0.8)), [W]); // season
   useEffect(() => () => (geo.dispose(), mat.dispose()), [geo, mat]);
   return <instancedMesh ref={ref} args={[geo, mat, sc.bushes.length]} castShadow receiveShadow />;
 }
@@ -386,7 +390,7 @@ function GrassField({ items, tall, L }: { items: SmallInst[]; tall: boolean; L: 
   useInstances(ref, items, tall ? PAL.tall : PAL.grass);
   const geo = useMemo(() => (tall ? tuftGeometry(7, 0.95, 0.09) : tuftGeometry(5, 0.42, 0.07)), [tall]);
   const mat = useMemo(
-    () => windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), (tall ? 0.22 : 0.09) * W, tall ? 0.95 : 0.4),
+    () => windy(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, emissive: seasonal('#000000', tall ? '#1f3d30' : '#5c7085') /* season: frosted */ }), (tall ? 0.22 : 0.09) * W, tall ? 0.95 : 0.4),
     [tall, W],
   );
   useEffect(() => () => (geo.dispose(), mat.dispose()), [geo, mat]);

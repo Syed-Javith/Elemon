@@ -368,6 +368,21 @@ export const music = {
       ['F3', 2], ['C3', 2], ['A2', 2], ['G2', 2], ['F2', 2], ['G2', 2], ['C3', 4]];
     loopSoft(lead, bass, 104);
   },
+  /** season: a music-box tune with sleigh bells. Original melody. */
+  winter: () => {
+    const lead: Seq = [['G5', 0.75], ['E5', 0.25], ['C5', 1], ['D5', 0.5], ['E5', 0.5], ['G5', 1], ['A5', 0.75], ['G5', 0.25], ['E5', 1], ['D5', 2],
+      ['C5', 0.75], ['D5', 0.25], ['E5', 1], ['A5', 0.5], ['G5', 0.5], ['E5', 1], ['F5', 0.5], ['E5', 0.5], ['D5', 1], ['G5', 2],
+      ['C6', 1], ['B5', 0.5], ['G5', 0.5], ['A5', 1], ['E5', 1], ['F5', 0.75], ['A5', 0.25], ['G5', 1], ['E5', 2],
+      ['D5', 0.5], ['E5', 0.5], ['F5', 1], ['A5', 0.5], ['G5', 0.5], ['B4', 1], ['D5', 1], ['E5', 0.5], ['D5', 0.5], ['C5', 2]];
+    const bass: Seq = [['C3', 2], ['G3', 2], ['A2', 2], ['G2', 2], ['A2', 2], ['E3', 2], ['F3', 2], ['G3', 2],
+      ['C3', 2], ['F3', 2], ['D3', 2], ['C3', 2], ['F3', 2], ['G2', 2], ['G3', 2], ['C3', 2]];
+    const shimmer = lead.map(([n, b]) => [n && n.replace(/\d/, (o) => String(+o + 1)), b] as Seq[number]);
+    loopSoft(lead, bass, 96, (g) => {
+      playSeq(shimmer, 96, 'sine', 0.028, 0.05, g);
+      for (let i = 0; i < 64; i++)
+        for (const freq of [5200, 6730, 8120]) tone({ type: 'sine', freq, dur: 0.11, vol: i % 2 ? 0.004 : 0.009, delay: 0.05 + i * (30 / 96), attack: 0.003, dest: g });
+    });
+  },
   /** Upbeat indoor loop for the Training Center. */
   training: () => {
     const lead: Seq = [['C5', 0.5], ['E5', 0.5], ['G5', 0.5], ['E5', 0.5], ['F5', 0.5], ['A5', 0.5], ['G5', 1], ['E5', 0.5], ['G5', 0.5], ['C6', 0.5], ['B5', 0.5], ['A5', 1], ['G5', 1],
@@ -383,7 +398,7 @@ export const music = {
 };
 
 /** Music without the percussion track and at a lower level, for exploration. */
-function loopSoft(lead: Seq, bass: Seq, bpm: number) {
+function loopSoft(lead: Seq, bass: Seq, bpm: number, extra?: (g: GainNode) => void) {
   stopMusic();
   if (!ctx || !musicBus) return;
   const g = ctx.createGain();
@@ -394,6 +409,7 @@ function loopSoft(lead: Seq, bass: Seq, bpm: number) {
   const play = () => {
     playSeq(lead, bpm, 'triangle', 0.07, 0.05, g);
     playSeq(bass, bpm, 'sine', 0.12, 0.05, g);
+    extra?.(g);
   };
   play();
   musicTimer = setInterval(play, total * 1000);

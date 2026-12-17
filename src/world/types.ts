@@ -26,6 +26,8 @@ export interface BiomeDef {
   /** Vertex colours for the terrain shader. */
   ground: { base: string; dry: string; dark: string; forest: string; path: string; pathEdge: string; shore: string; mud: string; rock: string; peak: string; rockFrom: number; peakFrom: number };
   liquid: { kind: 'water' | 'lava' | 'ice' | 'none'; color: string; level: number; opacity: number };
+  /** Ponds, when they differ from the river (season: frozen over). */
+  pond?: BiomeDef['liquid'];
   veg: {
     leaf: string[]; pine: string[]; trunk: string[]; rock: string[]; bush: string[]; flower: string[]; grass: string[]; tall: string[];
     /** Multipliers on the scatter densities (1 = meadow). */
@@ -123,7 +125,7 @@ export interface NpcLook {
   shirt: string;
   pants: string;
   hair: string;
-  hat?: { color: string; kind: 'cap' | 'wide' | 'beanie' | 'hood' };
+  hat?: { color: string; kind: 'cap' | 'wide' | 'beanie' | 'hood' | 'winter' };
   coat?: string; // lab coat / uniform overlay
   scale?: number;
   bag?: string;

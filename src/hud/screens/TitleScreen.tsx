@@ -3,6 +3,7 @@ import { useGame } from '../../store/gameStore';
 import { useCamera } from '../../store/cameraStore';
 import { sfx, unlockAudio } from '../../audio/soundEngine';
 import { useMenuKeys } from '../useMenuKeys';
+import { SeasonRibbon } from '../../season/SeasonRibbon'; // season
 
 export function TitleScreen() {
   const hasSave = useParty((s) => !!s.mon);
@@ -30,6 +31,7 @@ export function TitleScreen() {
         <h1>
           ELEMON <span>ARENA</span>
         </h1>
+        <SeasonRibbon /> {/* season */}
         <div className="logo-tag">Train · Battle · Evolve</div>
       </div>
       <div className="title-menu glass">

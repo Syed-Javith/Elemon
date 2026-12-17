@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { TRAINING_HALL } from '../meadow';
 import { labelTexture } from './labels';
 import { Atmos } from './FieldBackdrop';
+import { season } from '../../season'; // season
+import { HallDecorations } from '../../season/Decorations'; // season
 
 const HX = TRAINING_HALL.halfX, HZ = TRAINING_HALL.halfZ, WALL_H = 6.5;
 
@@ -192,6 +194,7 @@ export function TrainingHall() {
       <Label text="TARGET PRACTICE" pos={[8, 4.4, -HZ + 0.05]} w={5} bg="#c8783a" />
 
       <Terminal />
+      <HallDecorations halfX={HX} halfZ={HZ} /> {/* season */}
 
       {/* challenge board by the door */}
       <group position={[6, 0, HZ - 0.2]} rotation-y={Math.PI}>
@@ -230,10 +233,12 @@ export function TrainingHall() {
             <cylinderGeometry args={[0.45, 0.35, 0.7, 12]} />
             <meshStandardMaterial color="#c8783a" />
           </mesh>
-          <mesh position={[0, 1.2, 0]} castShadow>
-            <icosahedronGeometry args={[0.75, 1]} />
-            <meshStandardMaterial color="#4a9a3a" flatShading />
-          </mesh>
+          {!season && ( // season: little decorated trees stand in these pots instead
+            <mesh position={[0, 1.2, 0]} castShadow>
+              <icosahedronGeometry args={[0.75, 1]} />
+              <meshStandardMaterial color="#4a9a3a" flatShading />
+            </mesh>
+          )}
         </group>
       ))}
       <mesh position={[-10, 0.45, 9.2]} castShadow>

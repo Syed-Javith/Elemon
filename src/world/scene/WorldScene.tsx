@@ -17,6 +17,7 @@ import { RegionCtx } from './regionContext';
 import { player } from './runtime';
 import { TrainingHall } from './TrainingHall';
 import { Village } from './Village';
+import { SeasonSky, WorldDecorations } from '../../season/Decorations'; // season
 
 function Sun({ L }: { L: RegionLayout }) {
   const light = useRef<THREE.DirectionalLight>(null);
@@ -76,7 +77,9 @@ function Outdoor({ L }: { L: RegionLayout }) {
     <RegionCtx.Provider value={L}>
       <group>
         <Atmos bg={b.sky.bg} fog={b.sky.fog} near={b.sky.fogNear} far={b.sky.fogFar} />
-        <Sky distance={450} sunPosition={[d[0] * 100, d[1] * 100, d[2] * 100]} turbidity={b.sky.turbidity} rayleigh={b.sky.rayleigh} mieCoefficient={0.004} mieDirectionalG={0.85} />
+        <SeasonSky> {/* season */}
+          <Sky distance={450} sunPosition={[d[0] * 100, d[1] * 100, d[2] * 100]} turbidity={b.sky.turbidity} rayleigh={b.sky.rayleigh} mieCoefficient={0.004} mieDirectionalG={0.85} />
+        </SeasonSky>
         <hemisphereLight args={[b.sky.hemiSky, b.sky.hemiGround, b.sky.hemi]} />
         <Sun L={L} />
         <MeadowTerrain />
@@ -84,6 +87,7 @@ function Outdoor({ L }: { L: RegionLayout }) {
         <Vegetation />
         <Village />
         {Extras && <Extras />}
+        <WorldDecorations /> {/* season */}
         <Npcs area={L.area} />
         <WildCreatures area={L.area} />
         <Pollen />
@@ -101,6 +105,7 @@ export const INTERIOR_SCENES: Record<string, () => React.JSX.Element> = {
 const MUSIC: Record<string, () => void> = {
   meadow: () => music.meadow(),
   training: () => music.training(),
+  winter: () => music.winter(), // season
 };
 
 function AreaAudio({ area }: { area: AreaId }) {
