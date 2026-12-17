@@ -106,6 +106,11 @@ export function dorsal(
   }
 }
 
+/** Overlapping belly scutes: thin plates facing outward along `n` (in the YZ plane), so they stand proud of the body. */
+export function scutes(b: SculptBuilder, rows: { p: V3; n: [number, number]; w: number; h: number; bone: string }[], color: string, o: O = {}) {
+  for (const { p, n, w, h, bone } of rows) b.ellipsoid(p, [w, h, h * 0.55], { bone, color, k: 0.012, soft: 0.008, surf: 'shell', rough: 0.4, ...o, rot: [-Math.atan2(n[0], n[1]), 0, 0] });
+}
+
 /** Flame-shaped fur licks (tail tips, manes). */
 export function licks(b: SculptBuilder, at: V3, dirs: V3[], r: number, bone: string, color: string, glow = 0.8) {
   for (const d of dirs) b.cone(at, add(at, d), r, 0.006, { bone, color, k: 0.045, glow, soft: 0.04 });
@@ -122,7 +127,8 @@ export function shell(
   const surf: Surface = o.rocky ? 'rock' : 'shell';
   const noise = o.rocky ? { amp: 0.014, freq: 14 } : undefined;
   b.ellipsoid(c, r, { bone, color: o.color, k: 0.04, surf, rough: o.rocky ? 0.85 : 0.32, noise });
-  b.ellipsoid(add(c, [0, -r[1] * 0.55, 0]), [r[0] * 1.06, r[1] * 0.22, r[2] * 1.05], { bone, color: o.rim, k: 0.03, surf, rough: 0.4, soft: 0.01 });
+  // the lip stands proud of both the dome and the body so its edge stays clean
+  b.ellipsoid(add(c, [0, -r[1] * 0.28, 0]), [r[0] * 1.17, r[1] * 0.17, r[2] * 1.13], { bone, color: o.rim, k: 0.01, surf, rough: 0.4, soft: 0.005 });
   // plates: one row along the spine and one ring around it
   const plates: V3[] = [];
   for (let i = 0; i < o.ridges; i++) plates.push([0, 0.98, -0.6 + (1.2 * i) / Math.max(1, o.ridges - 1)]);
@@ -148,11 +154,11 @@ export function plant(b: SculptBuilder, base: V3, bone: string, o: { leaf: strin
     const out: V3 = [Math.cos(a), 0, Math.sin(a)];
     const tilt = o.tilt ?? 0.75;
     const tip = add(base, [out[0] * o.size * Math.cos(tilt), o.size * Math.sin(tilt), out[2] * o.size * Math.cos(tilt)]);
-    const side: V3 = [-out[2] * o.size * 0.28, 0, out[0] * o.size * 0.28];
+    const side: V3 = [-out[2] * o.size * 0.36, 0, out[0] * o.size * 0.36];
     const mid = lerp(base, tip, 0.45);
-    b.tri(base, add(mid, side), tip, 0.011, { bone, color: o.leaf, k: 0.02, surf: 'leaf', rough: 0.55 });
-    b.tri(base, sub(mid, side), tip, 0.011, { bone, color: o.leaf, k: 0.02, surf: 'leaf', rough: 0.55 });
-    b.cone(base, tip, 0.012, 0.003, { bone, color: o.vein, k: 0.008, surf: 'leaf', rough: 0.5 });
+    b.tri(base, add(mid, side), tip, 0.0085, { bone, color: o.leaf, k: 0.009, surf: 'leaf', rough: 0.55 });
+    b.tri(base, sub(mid, side), tip, 0.0085, { bone, color: o.leaf, k: 0.009, surf: 'leaf', rough: 0.55 });
+    b.cone(base, tip, 0.016, 0.005, { bone, color: o.vein, k: 0.006, surf: 'leaf', rough: 0.5 });
   }
   if (o.bulb) {
     const bc = add(base, [0, o.bulb.r * 0.8, 0]);
@@ -280,6 +286,18 @@ export function headCarve(b: SculptBuilder, hl: HeadLayout, H: HeadParams, C: { 
   for (const sx of [1, -1]) b.sphere(add(noseTip, [sx * H.muzzle[1] * 0.3, 0, 0]), H.muzzle[1] * 0.17, { bone: 'head', color: C.nose, op: 'sub', k: 0.003, rough: 0.3 });
   const mouthC = add(lerp(hl.muzzleA, hl.muzzleB, 0.62), [0, -H.muzzle[0] * 0.62, 0]);
   b.ellipsoid(mouthC, [H.muzzle[0] * 0.7, 0.0045, H.muzzleLen * 0.36], { bone: 'jaw', color: C.mouth, op: 'sub', k: 0.006, soft: 0.004 });
+}
+
+/** Deep colour running along the back, over the crown and down the tail, fading into the flanks. */
+export function countershade(b: SculptBuilder, P: QuadParams, Lo: QuadLayout, color: string, soft = 0.035) {
+  const o = { soft, rough: P.rough ?? 0.8 };
+  const mid = (Lo.chestC[2] + Lo.hipC[2]) / 2;
+  b.paint([0, Lo.by + P.chest[1] * 0.95, mid], [P.chest[0] * 0.72, P.chest[1] * 0.5, P.bodyLen * 0.5 + P.chest[2]], color, o);
+  const nm = lerp(Lo.neckBase, Lo.neckTop, 0.5);
+  b.paint(add(nm, [0, P.neck.r0 * 0.75, -P.neck.r0 * 0.75]), [P.neck.r0 * 0.6, P.neck.len * 0.75, P.neck.r0 * 0.6], color, o);
+  const H = P.head;
+  b.paint(add(Lo.headC, [0, H.cranium[1] * 0.95, 0]), [H.cranium[0] * 0.6, H.cranium[1] * 0.42, H.cranium[2] * 1.1], color, { ...o, soft: soft * 0.7 });
+  b.paint(add(lerp(Lo.muzzleA, Lo.muzzleB, 0.5), [0, H.muzzle[0] * 0.95, 0]), [H.muzzle[0] * 0.42, H.muzzle[0] * 0.45, H.muzzleLen * 0.8], color, { ...o, soft: soft * 0.5 });
 }
 
 // ---------------------------------------------------------------- quadruped template

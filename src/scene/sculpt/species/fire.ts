@@ -1,5 +1,5 @@
 // Fire family: Blazefang (Emberkit's evolution), Infernox (winged fire dragon) and Cindhound (ember hound).
-import { add, dorsal, ear, horn, licks, mane, membraneWing, mx, quadSpec, shade, SIDES, tailTip, wingLayout, type QuadParams } from '../kit';
+import { add, countershade, dorsal, ear, horn, lerp, licks, mane, membraneWing, mx, quadSpec, scutes, shade, SIDES, tailTip, wingLayout, type QuadParams } from '../kit';
 import type { IrisSpec } from '../types';
 
 const AMBER: IrisSpec = { inner: '#ffe28a', mid: '#ffb33a', outer: '#7a2e0a', pupil: 'slit' };
@@ -67,7 +67,8 @@ const INF: QuadParams = {
   },
   colors: INF_COL,
   surf: 'scale',
-  socks: false,
+  socks: true,
+  belly: false,
 };
 
 export const infernoxSpec = quadSpec(INF, {
@@ -82,18 +83,30 @@ export const infernoxSpec = quadSpec(INF, {
     }
   },
   extras: (b, Lo) => {
+    countershade(b, INF, Lo, '#7a1a14');
     for (const [s, sx] of SIDES) {
-      membraneWing(b, s, Lo.shoulderTop(sx), [sx * 0.08, Lo.by + 0.14, Lo.hipC[2] + 0.05], 0.7, { bone: '#a82a18', membrane: '#e2652a', claw: '#2a2220' });
+      membraneWing(b, s, Lo.shoulderTop(sx), [sx * 0.08, Lo.by + 0.14, Lo.hipC[2] + 0.05], 0.7, { bone: '#a82a18', membrane: '#f08a35', claw: '#2a2220' });
       horn(b, Lo.hornBase(sx), [sx * 0.2, 0.5, -0.7], [sx * 0.15, -0.2, -1], 0.22, 0.026, 'head', '#3a2e2a', '#ffd23d');
       horn(b, add(Lo.hornBase(sx), [sx * 0.04, -0.045, -0.01]), [sx * 0.6, 0.2, -0.5], [sx * 0.4, -0.3, -0.8], 0.11, 0.016, 'head', '#3a2e2a', '#ffd23d', 3);
       // cheek frills
       b.cone(add(Lo.headC, [sx * 0.09, -0.03, -0.02]), add(Lo.headC, [sx * 0.16, -0.01, -0.1]), 0.025, 0.004, { bone: 'head', color: '#ffd23d', k: 0.02, surf: 'scale', flat: { n: [0, 1, 0], f: 2 } });
     }
-    // belly plates
+    // one continuous run of scutes: down the throat, round the chest and along the belly
+    const rows: Parameters<typeof scutes>[1] = [];
+    const dy = Math.sin(INF.neck.angle), dz = Math.cos(INF.neck.angle);
     for (let i = 0; i < 6; i++) {
-      const z = Lo.chestC[2] + 0.12 - i * 0.09;
-      b.ellipsoid([0, Lo.by - 0.16 + i * 0.008, z], [0.085, 0.022, 0.048], { bone: i < 3 ? 'chest' : 'spine', color: '#ffc070', k: 0.03, surf: 'shell', rough: 0.4, soft: 0.01 });
+      const t = 0.95 - i * 0.15, r = INF.neck.r0 + (INF.neck.r1 - INF.neck.r0) * t;
+      rows.push({ p: add(lerp(Lo.neckBase, Lo.neckTop, t), [0, -dz * r * 0.92, dy * r * 0.92]), n: [-dz, dy], w: r * 0.72, h: 0.04, bone: 'neck' });
     }
+    for (let i = 0; i < 7; i++) {
+      const a = 0.12 - i * 0.24;
+      rows.push({ p: add(Lo.chestC, [0, Math.sin(a) * INF.chest[1] * 0.95, Math.cos(a) * INF.chest[2] * 0.95]), n: [Math.sin(a), Math.cos(a)], w: 0.118 - i * 0.003, h: 0.042, bone: 'chest' });
+    }
+    for (let i = 0; i < 5; i++) rows.push({ p: [0, Lo.by - 0.2 + i * 0.012, Lo.chestC[2] - 0.05 - i * 0.075], n: [-1, 0.05], w: 0.095, h: 0.05, bone: i < 1 ? 'chest' : 'spine' });
+    scutes(b, rows, '#ffc070');
+    // ember flame-marks on the shoulders and haunches
+    for (const sx of [1, -1]) for (const z0 of [Lo.chestC[2] + 0.02, Lo.hipC[2] + 0.01]) for (let i = 0; i < 3; i++)
+      b.paint([sx * 0.19, Lo.by + 0.07 - i * 0.055, z0 - i * 0.018], [0.07, 0.013, 0.07 - i * 0.014], '#ff9a3c', { soft: 0.006, rot: [0.35, 0, 0], rough: 0.5, glow: 0.12 });
     dorsal(b, Lo.neckTop[2] - 0.05, Lo.hipC[2] - 0.05, 7, (z) => (z > Lo.chestC[2] ? 'neck' : z > 0 ? 'chest' : 'root'), { color: '#ffd23d', size: 0.05, shape: 'spike', surf: 'shell' });
     dorsal(b, Lo.tailPts[1][2], Lo.tailPts[3][2], 3, () => 'tail1', { color: '#ffd23d', size: 0.035, shape: 'spike', surf: 'shell' });
   },

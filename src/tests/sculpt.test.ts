@@ -74,6 +74,26 @@ describe('SDF mesher', () => {
     }
     expect(mixed).toBeGreaterThan(5);
   });
+
+  it('paints markings without changing the shape, and only on what came before', () => {
+    const make = (painted: boolean) => {
+      const b = new SculptBuilder(0.06).bone('root', null, [0, 0, 0]);
+      b.sphere([0, 0, 0], 0.3, { bone: 'root', color: '#ff0000' });
+      if (painted) b.paint([0, 0.3, 0], [0.15, 0.15, 0.15], '#0000ff');
+      b.sphere([0, 0.42, 0], 0.15, { bone: 'root', color: '#00ff00' });
+      return meshSculpt(b.prims, b.bones, { cell: 0.03, ao: 0 });
+    };
+    const plain = make(false), mesh = make(true);
+    expect(Array.from(mesh.positions)).toEqual(Array.from(plain.positions));
+    expect(Array.from(mesh.skinWeight)).toEqual(Array.from(plain.skinWeight));
+    let blue = 0, topPainted = 0;
+    for (let v = 0; v < mesh.positions.length; v += 3) {
+      if (mesh.colors[v + 2] > 0.5) blue++;
+      if (mesh.positions[v + 1] > 0.5 && mesh.colors[v + 2] > 0.05) topPainted++;
+    }
+    expect(blue).toBeGreaterThan(5);
+    expect(topPainted).toBe(0);
+  });
 });
 
 describe('Emberkit sculpt', () => {

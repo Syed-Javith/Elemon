@@ -1,13 +1,14 @@
 // Wyrmlord: champion wyvern. Upright biped on two strong legs, huge membrane wings, gold horns,
 // six gold back spikes and a long thin tail ending in a spade.
-import { add, chain, dorsal, headCarve, headLayout, headParts, horn, membraneWing, mx, SIDES, wingLayout, type HeadParams } from '../kit';
+import { add, chain, dorsal, headCarve, headLayout, headParts, horn, membraneWing, mx, scutes, SIDES, wingLayout, type HeadParams } from '../kit';
 import { SculptBuilder, type V3 } from '../sdf';
 import type { SculptSpec } from '../types';
 
-const BODY = '#5b46c9';
+const BODY = '#7650d0';
+const LILAC = '#a98af0';
 const BELLY = '#e6d6ff';
 const GOLD = '#ffd23d';
-const C = { body: BODY, dark: '#3f2f94', belly: BELLY, nose: '#1a1230', liner: '#0e0a1e', mouth: '#3a1030' };
+const C = { body: BODY, dark: '#40257e', belly: BELLY, nose: '#1a1230', liner: '#0e0a1e', mouth: '#3a1030' };
 
 const NECK_BASE: V3 = [0, 0.93, 0.12];
 const NECK_TOP: V3 = [0, 1.12, 0.2];
@@ -40,17 +41,30 @@ function build(cell: number): SculptBuilder {
   b.ellipsoid([0, 0.55, -0.1], [0.16, 0.17, 0.18], { bone: 'root', color: BODY, k: 0, ...o });
   b.ellipsoid([0, 0.68, 0.0], [0.15, 0.17, 0.15], { bone: 'spine', color: BODY, k: 0.09, ...o });
   b.ellipsoid([0, 0.8, 0.07], [0.17, 0.18, 0.16], { bone: 'chest', color: BODY, k: 0.09, ...o });
-  for (let i = 0; i < 5; i++) {
-    const y = 0.88 - i * 0.075;
-    b.ellipsoid([0, y, 0.19 - Math.abs(i - 1.5) * 0.02], [0.1 - i * 0.006, 0.03, 0.05], { bone: i < 2 ? 'chest' : 'spine', color: BELLY, k: 0.035, soft: 0.012, surf: 'shell', rough: 0.4 });
-  }
+  // darker back, paler flanks
+  b.ellipsoid([0, 0.83, -0.02], [0.11, 0.13, 0.11], { bone: 'chest', color: C.dark, k: 0.05, soft: 0.02, ...o });
+  b.ellipsoid([0, 0.64, -0.12], [0.1, 0.16, 0.12], { bone: 'root', color: C.dark, k: 0.05, soft: 0.02, ...o });
+  for (const sx of [1, -1]) b.ellipsoid([sx * 0.1, 0.7, 0.04], [0.062, 0.12, 0.09], { bone: 'spine', color: LILAC, k: 0.04, soft: 0.025, ...o });
   b.cone(NECK_BASE, NECK_TOP, 0.105, 0.075, { bone: 'neck', color: BODY, k: 0.08, ...o });
   b.cone(add(NECK_BASE, [0, 0, 0.05]), add(NECK_TOP, [0, -0.01, 0.04]), 0.06, 0.045, { bone: 'neck', color: BELLY, k: 0.04, soft: 0.015, ...o });
+
+  // overlapping scutes from throat to groin
+  const belly: [number, number, number, number, string][] = [
+    [1.07, 0.268, 0.05, -0.2, 'neck'], [1.02, 0.25, 0.058, -0.2, 'neck'], [0.97, 0.238, 0.07, 0.0, 'neck'], [0.915, 0.236, 0.092, 0.2, 'chest'],
+    [0.86, 0.24, 0.106, 0.1, 'chest'], [0.805, 0.24, 0.11, 0, 'chest'], [0.75, 0.222, 0.106, -0.25, 'chest'], [0.695, 0.196, 0.1, -0.35, 'spine'],
+    [0.64, 0.168, 0.094, -0.4, 'spine'], [0.585, 0.136, 0.086, -0.5, 'spine'], [0.53, 0.1, 0.076, -0.6, 'root'], [0.475, 0.062, 0.062, -0.8, 'root'],
+  ];
+  scutes(b, belly.map(([y, z, w, ny, bone]) => ({ p: [0, y, z - 0.012] as V3, n: [ny, 1] as [number, number], w, h: 0.036, bone })), BELLY);
+  // deep violet back and paler stripes sweeping over the flanks
+  b.paint([0, 0.82, -0.16], [0.13, 0.3, 0.13], C.dark, { soft: 0.04, rough: 0.45 });
+  for (const sx of [1, -1]) for (let i = 0; i < 4; i++) b.paint([sx * 0.16, 0.84 - i * 0.075, 0.02 - i * 0.03], [0.06, 0.011, 0.085], LILAC, { soft: 0.006, rot: [-0.45, 0, 0], rough: 0.45 });
 
   // legs: heavy thighs, digitigrade shins, three-toed feet
   for (const [s, sx] of SIDES) {
     b.ellipsoid(mx([0.14, 0.5, -0.06], sx), [0.085, 0.14, 0.12], { bone: `hip${s}`, color: BODY, k: 0.07, ...o });
     b.cone(mx(LEG.hip, sx), mx(LEG.kn, sx), 0.085, 0.055, { bone: `hip${s}`, color: BODY, k: 0.05, ...o });
+    for (let i = 0; i < 3; i++) b.paint(mx([0.22, 0.54 - i * 0.055, -0.03 + i * 0.02], sx), [0.06, 0.012, 0.07 - i * 0.012], LILAC, { soft: 0.006, rot: [-0.3, 0, 0], rough: 0.45 });
+    b.cone(mx([0.16, 0.32, 0.1], sx), mx([0.165, 0.37, 0.15], sx), 0.026, 0.004, { bone: `kn${s}`, color: GOLD, k: 0.012, surf: 'shell', rough: 0.35 });
     b.cone(mx(LEG.kn, sx), mx(LEG.ho, sx), 0.052, 0.04, { bone: `kn${s}`, color: BODY, k: 0.03, ...o });
     b.cone(mx(LEG.ho, sx), mx(LEG.foot, sx), 0.04, 0.034, { bone: `ho${s}`, color: C.dark, k: 0.025, ...o });
     const f = mx(LEG.foot, sx);
@@ -67,7 +81,7 @@ function build(cell: number): SculptBuilder {
   for (const sx of [1, -1]) b.tri(add(end, [0, 0, 0.02]), add(end, [sx * 0.08, 0, -0.05]), add(end, [0, 0, -0.15]), 0.012, { bone: tb, color: GOLD, k: 0.015, surf: 'shell', rough: 0.35 });
 
   // wings
-  for (const [s, sx] of SIDES) membraneWing(b, s, SHOULDER(sx), [sx * 0.07, 0.62, -0.16], SPAN, { bone: '#4a37a8', membrane: '#3d2c8f', claw: '#2a2220' });
+  for (const [s, sx] of SIDES) membraneWing(b, s, SHOULDER(sx), [sx * 0.07, 0.62, -0.16], SPAN, { bone: '#5a3ab0', membrane: '#c2589c', claw: GOLD });
 
   // head, gold horns and spikes
   headParts(b, HL, H, C);
@@ -77,6 +91,15 @@ function build(cell: number): SculptBuilder {
     b.cone(add(HL.headC, [sx * 0.085, -0.03, -0.03]), add(HL.headC, [sx * 0.15, -0.0, -0.11]), 0.022, 0.004, { bone: 'head', color: GOLD, k: 0.015, surf: 'shell', flat: { n: [0, 1, 0], f: 2 } });
   }
   dorsal(b, 0.04, -0.32, 6, (z) => (z > 0.0 ? 'chest' : z > -0.15 ? 'spine' : 'root'), { color: GOLD, size: 0.055, shape: 'spike', surf: 'shell', taper: 0.35 });
+  // neck crest and tail spines
+  for (let i = 0; i < 4; i++) {
+    const t = i / 3, y = 0.95 + t * 0.15, z = 0.035 + t * 0.085;
+    b.cone([0, y, z + 0.02], [0, y + 0.055, z - 0.06], 0.02, 0.003, { bone: 'neck', color: GOLD, k: 0.012, surf: 'shell', rough: 0.35 });
+  }
+  for (let i = 1; i < 5; i++) {
+    const q = TAIL[i], r = TAIL_R[i];
+    b.cone(add(q, [0, r * 0.6, 0.015]), add(q, [0, r + 0.05, -0.04]), 0.02, 0.003, { bone: `tail${i}`, color: GOLD, k: 0.01, surf: 'shell', rough: 0.35 });
+  }
   headCarve(b, HL, H, C);
   return b;
 }

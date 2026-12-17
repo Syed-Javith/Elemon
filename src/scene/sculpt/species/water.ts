@@ -1,7 +1,7 @@
 // Water family: Drizzlet (sleek otter-turtle pup), Rivershell (ridged-shell river otter) and Tsunamaw (rock-shelled tide beast).
 // Built on the same lean proportions as Emberkit/Blazefang, with aquatic detail: head crest fins, cheek frills,
 // whisker pads, webbed paddle tails and a deep-back-to-pale-belly gradient.
-import { add, dorsal, ear, horn, lerp, quadSpec, shade, shell, SIDES, type QuadLayout, type QuadParams } from '../kit';
+import { add, countershade, dorsal, ear, horn, lerp, quadSpec, shade, shell, SIDES, type QuadLayout, type QuadParams } from '../kit';
 import type { SculptBuilder, V3 } from '../sdf';
 import type { IrisSpec } from '../types';
 
@@ -64,7 +64,10 @@ function whiskerPads(b: SculptBuilder, Lo: QuadLayout, w: number, cream: string,
 
 /** Pale droplet spots scattered along the flanks. */
 function droplets(b: SculptBuilder, Lo: QuadLayout, x: number, color: string, pts: [number, number][]) {
-  for (const sx of [1, -1]) for (const [y, z] of pts) b.ellipsoid([sx * x, Lo.by + y, z], [0.008, 0.016, 0.02], { bone: 'spine', color, k: 0.01, soft: 0.008 });
+  for (const sx of [1, -1]) for (const [y, z] of pts) {
+    b.paint([sx * x, Lo.by + y, z], [0.06, 0.02, 0.026], color, { soft: 0.005, rough: 0.5 });
+    b.paint([sx * x, Lo.by + y + 0.034, z - 0.026], [0.06, 0.01, 0.012], color, { soft: 0.004, rough: 0.5 });
+  }
 }
 
 // ------------------------------------------------------------ Drizzlet: sleek pup with a small domed shell
@@ -94,12 +97,13 @@ export const drizzletSpec = quadSpec(DRIZ, {
   iris: SEA,
   material: { sheen: 0.35, sheenColor: '#cdeeff', glowColor: '#6fd0ff', clearcoat: 0.45 },
   extras: (b, Lo) => {
+    countershade(b, DRIZ, Lo, '#1f62ae');
     for (const [s, sx] of SIDES) ear(b, 'round', Lo.earBase(sx), sx, 0.72, `ear${s}`, { outer: '#2f86d0', inner: '#9fd8ff' });
     headCrest(b, Lo, DRIZ.head.cranium[1], 0.16, '#8fdcff', '#2a78c8');
     cheekFrills(b, Lo, DRIZ.head.cranium[0], 0.07, '#8fdcff', '#2a78c8');
     whiskerPads(b, Lo, 0.026, '#eef8ff', '#1a3a5a');
     shell(b, [0, Lo.by + 0.1, (Lo.chestC[2] + Lo.hipC[2]) / 2 - 0.03], [0.15, 0.1, 0.22], 'spine', { color: '#1f5fa8', plate: '#4aa0e8', rim: '#e8f6ff', ridges: 3 });
-    droplets(b, Lo, 0.1, '#cdeeff', [[0.0, 0.14], [-0.03, 0.09], [0.01, -0.12]]);
+    droplets(b, Lo, 0.1, '#cdeeff', [[-0.02, 0.17], [-0.05, 0.08], [-0.01, -0.17], [-0.05, -0.08]]);
     finTail(b, Lo, 0.11, '#8fdcff', '#2a78c8');
   },
 });
@@ -131,6 +135,7 @@ export const rivershellSpec = quadSpec(RIV, {
   iris: SEA,
   material: { sheen: 0.3, sheenColor: '#cdeeff', glowColor: '#6fd0ff', clearcoat: 0.4 },
   extras: (b, Lo) => {
+    countershade(b, RIV, Lo, '#17468f');
     for (const [s, sx] of SIDES) ear(b, 'fin', Lo.earBase(sx), sx, 0.9, `ear${s}`, { outer: '#7cc8ff', inner: '#1d58b0' });
     headCrest(b, Lo, RIV.head.cranium[1], 0.2, '#7cc8ff', '#1d58b0');
     cheekFrills(b, Lo, RIV.head.cranium[0], 0.085, '#7cc8ff', '#1d58b0');
@@ -138,7 +143,7 @@ export const rivershellSpec = quadSpec(RIV, {
     shell(b, [0, Lo.by + 0.11, (Lo.chestC[2] + Lo.hipC[2]) / 2 - 0.03], [0.185, 0.13, 0.3], 'spine', { color: '#173f88', plate: '#2c6cc8', rim: '#e0f2ff', ridges: 4, spikes: 3, spikeColor: '#eaf4ff' });
     // fin ridge running down the tail
     dorsal(b, Lo.tailPts[1][2], Lo.tailPts[3][2], 4, (z) => (z > Lo.tailPts[2][2] ? 'tail1' : 'tail2'), { color: '#7cc8ff', size: 0.04, shape: 'plate', surf: 'scale' });
-    droplets(b, Lo, 0.115, '#cdeeff', [[0.0, 0.2], [-0.04, 0.14], [0.02, -0.16], [-0.03, -0.2]]);
+    droplets(b, Lo, 0.115, '#cdeeff', [[-0.01, 0.24], [-0.05, 0.14], [-0.01, -0.24], [-0.05, -0.12]]);
     finTail(b, Lo, 0.15, '#7cc8ff', '#1d58b0');
   },
   requiredBones: ['tail3'],
@@ -171,6 +176,7 @@ export const tsunamawSpec = quadSpec(TSU, {
   iris: DEEP,
   material: { sheen: 0.12, sheenColor: '#bfe6ff', glowColor: '#6fd0ff', clearcoat: 0.3 },
   extras: (b, Lo) => {
+    countershade(b, TSU, Lo, '#143a7c');
     for (const [s, sx] of SIDES) ear(b, 'fin', Lo.earBase(sx), sx, 1.05, `ear${s}`, { outer: '#4f92e0', inner: '#0f3a80' });
     headCrest(b, Lo, TSU.head.cranium[1], 0.22, '#5aa0ea', '#0f3a80');
     cheekFrills(b, Lo, TSU.head.cranium[0], 0.1, '#5aa0ea', '#0f3a80');
@@ -181,7 +187,7 @@ export const tsunamawSpec = quadSpec(TSU, {
     // barnacle knobs on the shoulders
     for (const sx of [1, -1]) for (const [y, z] of [[0.13, 0.31], [0.08, 0.36]]) b.sphere([sx * 0.15, Lo.by + y, z], 0.018, { bone: 'chest', color: '#c4b694', k: 0.012, surf: 'rock', rough: 0.8, noise: { amp: 0.003, freq: 40 } });
     dorsal(b, Lo.tailPts[1][2], Lo.tailPts[3][2], 4, (z) => (z > Lo.tailPts[2][2] ? 'tail1' : 'tail2'), { color: '#5aa0ea', size: 0.05, shape: 'plate', surf: 'scale' });
-    droplets(b, Lo, 0.16, '#a8d4ff', [[0.02, 0.26], [-0.04, 0.2], [0.0, -0.22]]);
+    droplets(b, Lo, 0.16, '#a8d4ff', [[0.0, 0.32], [-0.06, 0.2], [0.0, -0.3], [-0.06, -0.14]]);
     finTail(b, Lo, 0.18, '#5aa0ea', '#0f3a80');
   },
   requiredBones: ['tail3'],

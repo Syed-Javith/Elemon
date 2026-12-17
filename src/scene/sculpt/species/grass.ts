@@ -1,7 +1,7 @@
 // Grass family: Sproutling (dappled seedling fawn), Thornback (thorny stalker with a flower bulb) and
 // Verdantusk (tusked canopy beast). Lean Emberkit-style proportions; leaf-blade ears, fawn dapples,
 // moss ruffs, bark socks and leafy antlers carry the plant theme instead of a plain green blob.
-import { add, dorsal, ear, horn, lerp, mane, plant, quadSpec, shade, SIDES, type QuadLayout, type QuadParams } from '../kit';
+import { add, countershade, dorsal, ear, horn, lerp, mane, plant, quadSpec, shade, SIDES, type QuadLayout, type QuadParams } from '../kit';
 import type { SculptBuilder, V3 } from '../sdf';
 import type { IrisSpec } from '../types';
 
@@ -19,7 +19,7 @@ function leafTail(b: SculptBuilder, Lo: QuadLayout, size: number, leaf: string, 
   const bone = `tail${n - 2}`;
   const tip = add(q, [0, size * 0.8, -size * 0.6]);
   const mid = lerp(q, tip, 0.45);
-  const side: V3 = [size * 0.32, 0, 0];
+  const side: V3 = [size * 0.42, 0, 0];
   const o = { bone, color: leaf, k: 0.02, surf: 'leaf' as const, rough: 0.55 };
   b.tri(q, add(mid, side), tip, 0.012, o);
   b.tri(q, add(mid, [-side[0], 0, 0]), tip, 0.012, o);
@@ -30,10 +30,10 @@ function leafTail(b: SculptBuilder, Lo: QuadLayout, size: number, leaf: string, 
 function leafEar(b: SculptBuilder, base: V3, sx: number, size: number, bone: string, leaf: string, vein: string, inner: string) {
   const tip = add(base, [sx * 0.11 * size, 0.15 * size, -0.07 * size]);
   const mid = lerp(base, tip, 0.45);
-  const across: V3 = [sx * -0.012 * size, 0.022 * size, 0.04 * size];
-  const o = { bone, color: leaf, k: 0.028, surf: 'leaf' as const, rough: 0.55 };
-  b.tri(base, add(mid, across), tip, 0.014 * size, o);
-  b.tri(base, add(mid, [-across[0], -across[1], -across[2]]), tip, 0.014 * size, o);
+  const across: V3 = [sx * -0.03 * size, 0.026 * size, 0.06 * size];
+  const o = { bone, color: leaf, k: 0.018, surf: 'leaf' as const, rough: 0.55 };
+  b.tri(base, add(mid, across), tip, 0.0105 * size, o);
+  b.tri(base, add(mid, [-across[0], -across[1], -across[2]]), tip, 0.0105 * size, o);
   b.cone(base, tip, 0.022 * size, 0.004, { ...o, color: vein, k: 0.014 });
   // paler inner face near the root so the ear reads from the front
   b.ellipsoid(lerp(base, tip, 0.3), [0.02 * size, 0.03 * size, 0.012 * size], { bone, color: inner, k: 0.012, soft: 0.01, surf: 'leaf', rot: [0, sx * 0.4, sx * -0.6] });
@@ -43,7 +43,7 @@ function leafEar(b: SculptBuilder, base: V3, sx: number, size: number, bone: str
 function dapples(b: SculptBuilder, Lo: QuadLayout, color: string, rows: [number, number[]][]) {
   for (const [x, zs] of rows) for (const sx of [1, -1]) for (const z of zs) {
     const y = b.surfaceY(sx * x, z, 2.5, 0.2);
-    b.ellipsoid([sx * x, y - 0.006, z], [0.016, 0.008, 0.022], { bone: z > Lo.chestC[2] - 0.08 ? 'chest' : 'spine', color, k: 0.008, soft: 0.006 });
+    b.paint([sx * x, y - 0.004, z], [0.019, 0.03, 0.024], color, { soft: 0.005 });
   }
 }
 
@@ -70,6 +70,7 @@ export const sproutlingSpec = quadSpec(SPR, {
   iris: LEAF_EYE,
   material: { sheen: 0.5, sheenColor: '#e8ffd8', glowColor: '#a6ff7a' },
   extras: (b, Lo) => {
+    countershade(b, SPR, Lo, '#3f9a5a');
     for (const [s, sx] of SIDES) leafEar(b, Lo.earBase(sx), sx, 1.0, `ear${s}`, '#4fb468', '#2f8a46', '#c8f0b8');
     dapples(b, Lo, '#d8f6c8', [[0.05, [0.12, 0.04, -0.04, -0.12]], [0.09, [0.08, -0.0, -0.08]]]);
     // leafy forelock between the ears
@@ -100,6 +101,7 @@ export const thornbackSpec = quadSpec(THO, {
   iris: LEAF_EYE,
   material: { sheen: 0.45, sheenColor: '#d2f7c4', glowColor: '#ff8ab8' },
   extras: (b, Lo) => {
+    countershade(b, THO, Lo, '#1f7444');
     for (const [s, sx] of SIDES) leafEar(b, Lo.earBase(sx), sx, 1.2, `ear${s}`, '#2f9a4a', '#1f6a34', '#b8ecaa');
     // moss ruff around the neck
     mane(b, add(Lo.neckBase, [0, 0.04, 0.02]), 0.09, 'neck', '#2f8a46', 12, 0, 0.065);
@@ -138,6 +140,7 @@ export const verdantuskSpec = quadSpec(VER, {
   iris: POISON_EYE,
   material: { sheen: 0.35, sheenColor: '#c4ecb0', glowColor: '#ff5ab0' },
   extras: (b, Lo) => {
+    countershade(b, VER, Lo, '#175a36');
     for (const [s, sx] of SIDES) {
       ear(b, 'pointy', Lo.earBase(sx), sx, 0.95, `ear${s}`, { outer: '#2a8a52', inner: '#a8dc98', tip: '#1a5a34' });
       // tusks curve forward and up out of the jaw
@@ -167,7 +170,7 @@ export const verdantuskSpec = quadSpec(VER, {
     plant(b, base, 'spine', { leaf: '#1f7a40', vein: '#155c2e', leaves: 7, size: 0.27, tilt: 0.45, bulb: { color: '#c13d86', petals: '#e86aa8', r: 0.085 } });
     dorsal(b, Lo.hipC[2] - 0.02, Lo.tailPts[2][2], 5, (z) => (z > Lo.hipC[2] - 0.08 ? 'root' : 'tail0'), { color: '#c13d86', size: 0.045, shape: 'spike', surf: 'shell' });
     // poison blotches on the flanks
-    for (const sx of [1, -1]) for (const [y, z] of [[0.02, 0.14], [-0.03, -0.02], [0.04, -0.16]]) b.ellipsoid([sx * 0.16, Lo.by + y, z], [0.012, 0.03, 0.04], { bone: 'spine', color: '#a8327a', k: 0.015, soft: 0.012 });
+    for (const sx of [1, -1]) for (const [y, z, q] of [[0.02, 0.14, 1], [-0.04, 0.06, 0.6], [0.0, -0.04, 1.1], [0.06, -0.14, 0.7], [-0.02, -0.22, 0.9]]) b.paint([sx * 0.17, Lo.by + y, z], [0.07, 0.032 * q, 0.044 * q], '#b03a86', { soft: 0.008 });
     leafTail(b, Lo, 0.14, '#1f7a40', '#155c2e');
   },
 });

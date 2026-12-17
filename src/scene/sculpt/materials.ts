@@ -105,7 +105,7 @@ float scGhost = vSurfB.z;
   if (wShell > 0.01) {
     vec2 c = sc_cell(vRest * 16.0);
     float groove = smoothstep(0.0, 0.07, c.y - c.x);
-    hgt += wShell * (groove * 0.7 + sin(c.x * 70.0) * 0.12) * 0.0022;
+    hgt += wShell * (groove * 0.7 + sin(c.x * 12.0) * 0.1) * 0.0022;
     shade *= mix(1.0, 0.7 + 0.3 * groove, wShell);
   }
   if (wRock > 0.01) {
@@ -116,9 +116,9 @@ float scGhost = vSurfB.z;
     shade *= mix(1.0, 0.82 + 0.3 * n - crack * 0.4, wRock);
   }
   if (wLeaf > 0.01) {
-    float v = abs(sc_noise(vRest * vec3(9.0, 42.0, 9.0)) - 0.5);
-    float vein = 1.0 - smoothstep(0.0, 0.05, v);
-    hgt -= wLeaf * vein * 0.0012;
+    float v = abs(sc_noise(vRest * vec3(26.0, 14.0, 26.0)) - 0.5);
+    float vein = 1.0 - smoothstep(0.0, 0.2, v);
+    hgt -= wLeaf * vein * 0.0005;
     shade *= mix(1.0, 1.0 + 0.12 * vein, wLeaf);
   }
   diffuseColor.rgb *= shade;

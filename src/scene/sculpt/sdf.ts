@@ -12,7 +12,7 @@ export interface BoneDef {
 }
 
 interface PrimBase {
-  op: 'add' | 'sub';
+  op: 'add' | 'sub' | 'paint';
   k: number; // blend radius
   bone: number;
   color: V3; // linear RGB
@@ -51,7 +51,8 @@ export interface PrimOpts {
   bone: string;
   color: string;
   k?: number;
-  op?: 'add' | 'sub';
+  /** 'paint' leaves the shape alone and only tints what was added before it (spots, stripes, shading). */
+  op?: 'add' | 'sub' | 'paint';
   rough?: number;
   glow?: number;
   /** Euler XYZ rotation (radians) for ellipsoids. */
@@ -207,7 +208,7 @@ export function evalField(prims: Prim[], x: number, y: number, z: number, subset
   const n = subset ? (subsetLen ?? subset.length) : prims.length;
   for (let j = 0; j < n; j++) {
     const p = prims[subset ? subset[j] : j];
-    if (!inBox(p, x, y, z)) continue;
+    if (p.op === 'paint' || !inBox(p, x, y, z)) continue;
     const di = primDistance(p, x, y, z);
     if (p.op === 'add') d = p.k > 0 ? smin(d, di, p.k) : Math.min(d, di);
     else d = p.k > 0 ? smax(d, -di, p.k) : Math.max(d, -di);
@@ -308,6 +309,12 @@ export class SculptBuilder {
       m: o.rot ? eulerToInverseMatrix(o.rot) : null,
     });
     return this;
+  }
+
+  /** Tint the surface inside an ellipsoid without changing the shape. */
+  paint(c: V3, r: V3, color: string, o: Partial<Omit<PrimOpts, 'op' | 'color'>> = {}): this {
+    // paint never skins anything, so the bone is only a formality
+    return this.ellipsoid(c, r, { bone: this.bones[0].name, soft: 0.008, ...o, k: 0.03, color, op: 'paint' });
   }
 
   sphere(c: V3, r: number, o: PrimOpts): this {
@@ -534,7 +541,12 @@ export function meshSculpt(prims: Prim[], bones: BoneDef[], opts: MeshOptions): 
       const q = near![w];
       const p = prims[q];
       if (!inBox(p, x, y, z)) continue;
-      const e = Math.abs(primDistance(p, x, y, z));
+      const d = primDistance(p, x, y, z);
+      if (p.op === 'paint') {
+        dists[q] = d;
+        continue;
+      }
+      const e = Math.abs(d);
       dists[q] = e;
       if (e < emin) emin = e;
     }
@@ -546,6 +558,14 @@ export function meshSculpt(prims: Prim[], bones: BoneDef[], opts: MeshOptions): 
       const e = dists[q];
       if (e >= BIG) continue;
       const p = prims[q];
+      if (p.op === 'paint') {
+        // layered over everything accumulated so far; later volumes stay unpainted
+        const u = Math.max(0, Math.min(1, 0.5 - e / (2 * p.soft)));
+        const t = u * u * (3 - 2 * u), keep = 1 - t, add = t * wsum;
+        r = r * keep + p.color[0] * add; g = g * keep + p.color[1] * add; b = b * keep + p.color[2] * add;
+        ro = ro * keep + p.rough * add; gl = gl * keep + p.glow * add;
+        continue;
+      }
       const wc = Math.exp(-(e - emin) / p.soft);
       wsum += wc;
       r += p.color[0] * wc; g += p.color[1] * wc; b += p.color[2] * wc;

@@ -43,6 +43,25 @@ function build(cell: number): SculptBuilder {
   // wispy curl on top of the head
   b.cone(add(HEAD_C, [0, 0.16, -0.02]), add(HEAD_C, [0, 0.25, -0.08]), 0.055, 0.03, { bone: 'head', color: BODY, k: 0.04, rough: 0.5 });
   b.cone(add(HEAD_C, [0, 0.25, -0.08]), add(HEAD_C, [0.01, 0.24, -0.16]), 0.03, 0.008, { bone: 'head', color: PALE, k: 0.02, rough: 0.5 });
+  // flame-like wisps swept back around the curl
+  for (const sx of [1, -1]) {
+    const w0 = add(HEAD_C, [sx * 0.09, 0.14, -0.04]), w1 = add(w0, [sx * 0.055, 0.075, -0.05]), w2 = add(w1, [sx * 0.005, 0.07, -0.06]);
+    b.cone(w0, w1, 0.05, 0.026, { bone: 'head', color: BODY, k: 0.03, rough: 0.5 });
+    b.cone(w1, w2, 0.026, 0.005, { bone: 'head', color: PALE, k: 0.015, rough: 0.5, soft: 0.02 });
+    // cheek wisps
+    const c0 = add(HEAD_C, [sx * 0.17, -0.06, 0.0]);
+    b.cone(c0, add(c0, [sx * 0.085, -0.015, -0.06]), 0.042, 0.005, { bone: 'head', color: PALE, k: 0.025, rough: 0.5, soft: 0.02 });
+  }
+  // ragged collar between head and body
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2, c = Math.cos(a), q = Math.sin(a);
+    b.cone([c * 0.13, 0.53, q * 0.125], [c * 0.205, 0.455, q * 0.195], 0.045, 0.006, { bone: 'chest', color: i % 2 ? DARK : '#5a3fa0', k: 0.014, soft: 0.01, rough: 0.5 });
+  }
+  // three wispy fingers on each hand
+  for (const [s, sx] of SIDES) for (const [dx, dy, dz] of [[0.06, 0.0, 0.02], [0.05, -0.04, 0.035], [0.02, -0.055, 0.03]]) {
+    const h: V3 = [sx * 0.245, 0.432, 0.068];
+    b.cone(h, add(h, [sx * dx, dy, dz]), 0.022, 0.005, { bone: `arm${s}`, color: PALE, k: 0.01, soft: 0.01, rough: 0.5 });
+  }
   // arm nubs
   for (const [s, sx] of SIDES) b.cone(mx([0.14, 0.5, 0.02], sx), mx([0.25, 0.43, 0.07], sx), 0.055, 0.028, { bone: `arm${s}`, color: BODY, k: 0.05, rough: 0.5 });
   // tendrils fade to pale tips
@@ -60,7 +79,7 @@ function build(cell: number): SculptBuilder {
   for (let i = 0; i < N; i++) {
     const x = -0.085 + (0.17 * i) / (N - 1);
     const y = -0.075 + 3.2 * x * x;
-    b.sphere(face(x, y, -0.004), 0.017 - Math.abs(x) * 0.06, { bone: 'head', color: DARK, op: 'sub', k: 0.008, soft: 0.006 });
+    b.sphere(face(x, y, 0.004), 0.021 - Math.abs(x) * 0.07, { bone: 'head', color: DARK, op: 'sub', k: 0.008, soft: 0.006 });
   }
   // a single fang at the corner of the grin
   const f = face(0.035, -0.073, 0.012);
